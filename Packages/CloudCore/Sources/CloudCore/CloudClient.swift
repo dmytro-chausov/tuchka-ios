@@ -379,8 +379,9 @@ public final class CloudClient: Sendable {
         let reply = try await ocs(Reply.self, "GET", "cloud/user")
         let used = Int64(reply.quota?.used ?? 0)
         var total = (reply.quota?.total).flatMap { $0 > 0 ? Int64($0) : nil }
+        let hasQuota = total != nil
         if total == nil, let free = try? await freeDiskSpace() { total = used + free }
-        return UserInfo(id: reply.id, displayName: reply.displayname ?? reply.id, used: used, total: total)
+        return UserInfo(id: reply.id, displayName: reply.displayname ?? reply.id, used: used, total: total, hasQuota: hasQuota)
     }
 
     /// Без квоты сервер в профиле пишет «безлимит», а настоящее свободное место на диске знает его страница «Файлы».

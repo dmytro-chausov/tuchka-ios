@@ -9,6 +9,11 @@ final class AppSettings {
         var used: Int64
         var total: Int64?
         var breakdown: StorageBreakdown?
+        /// Нет в настройках прежних сборок.
+        var hasQuota: Bool?
+
+        /// Без квоты `total` это не размер диска: остальное на нём занимает сам сервер.
+        var usedTitle: String { hasQuota == false ? "Ваши файлы" : "Занято" }
     }
 
     enum Appearance: String, CaseIterable, Identifiable {

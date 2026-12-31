@@ -68,6 +68,8 @@ public struct UserInfo: Sendable, Equatable {
     public var used: Int64
     /// Квота, а без неё занятое вместе со свободным на диске. nil — сервер не сообщил.
     public var total: Int64?
+    /// Место ограничено квотой, а не диском сервера.
+    public var hasQuota: Bool
 }
 
 public struct StorageBreakdown: Codable, Sendable, Equatable {

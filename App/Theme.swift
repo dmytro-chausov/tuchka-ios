@@ -168,7 +168,7 @@ struct StorageBar: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                number("Занято", storage.used.bytes, .leading, .primary)
+                number(storage.usedTitle, storage.used.bytes, .leading, .primary)
                 Spacer()
                 if let total = storage.total { number("Осталось", max(0, total - storage.used).bytes, .trailing, accent.tint) }
             }
