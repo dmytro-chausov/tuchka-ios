@@ -105,7 +105,7 @@ struct SettingsTab: View {
                         .padding(.top, 8)
                 }
             }
-            .navigationTitle("Я")
+            .navigationTitle("Аккаунт")
             .navigationDestination(for: FilesRoute.self) { route in
                 switch route {
                 case .hidden(""): HiddenFoldersView(push: { path.append($0) })

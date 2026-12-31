@@ -80,6 +80,7 @@ final class AppModel {
             session.hidden.lock()
             session.opener.preview = nil
             session.opener.player.close()
+            session.opener.film = nil
         }
         guard let session, session.isBusy || session.photos.isEnabled else { return }
         var id = UIBackgroundTaskIdentifier.invalid

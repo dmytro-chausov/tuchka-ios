@@ -69,7 +69,7 @@ struct RootView: View {
                     FilesTab().tabItem { Label("Файлы", systemImage: "folder.fill") }.tag(Tab.files)
                     PhotosTab().tabItem { Label("Фото", systemImage: "photo.on.rectangle") }.tag(Tab.photos)
                     FoldersTab().tabItem { Label("Папки", systemImage: "arrow.triangle.2.circlepath") }.tag(Tab.folders)
-                    SettingsTab().badge(session.notices.items.count).tabItem { Label("Я", systemImage: "person.crop.circle") }.tag(Tab.me)
+                    SettingsTab().badge(session.notices.items.count).tabItem { Label("Аккаунт", systemImage: "person.crop.circle") }.tag(Tab.me)
                 }
                 // Раньше окружения: окна, открытые отсюда, тоже должны видеть сессию.
                 .modifier(SessionPresentations(session: session))
@@ -106,6 +106,7 @@ private struct SessionPresentations: ViewModifier {
             .sheet(item: $opener.share) { ShareSheet(items: $0.urls).presentationDetents([.medium, .large]) }
             .sheet(item: $session.details) { DetailsView(item: $0.item, page: $0.page) }
             .sheet(item: $hidden.pending) { _ in PINSetup() }
+            .fullScreenCover(item: $opener.film) { FilmView(film: $0) }
             .fullScreenCover(item: $documents.current, onDismiss: session.touch) { EditorView(document: $0) }
             .overlay {
                 if let name = opener.loadingName {

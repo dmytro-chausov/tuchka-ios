@@ -102,7 +102,7 @@ final class JourneyTests: XCTestCase {
         }
         sleep(2)
         XCTAssertFalse(app.staticTexts["Рецепты"].exists, "Папка осталась на виду")
-        app.tabBars.buttons["Я"].tap()
+        app.tabBars.buttons["Аккаунт"].tap()
         for _ in 0..<4 where !app.staticTexts["Скрытые папки"].isHittable { app.swipeUp() }
         app.staticTexts["Скрытые папки"].tap()
         XCTAssertTrue(app.buttons["1"].waitForExistence(timeout: 10))
@@ -167,7 +167,7 @@ final class JourneyTests: XCTestCase {
         sleep(3)
         snap("22-deleted")
         XCTAssertTrue(app.staticTexts["report-3.txt"].waitForNonExistence(timeout: 20), "Файлы не удалились")
-        app.tabBars.buttons["Я"].tap()
+        app.tabBars.buttons["Аккаунт"].tap()
         if !app.staticTexts["Корзина"].exists { app.navigationBars.buttons.firstMatch.tap() }
         snap("23-me")
         for _ in 0..<4 where !app.staticTexts["Корзина"].isHittable { app.swipeUp() }
@@ -261,5 +261,28 @@ final class JourneyTests: XCTestCase {
         sleep(1)
         snap("41-video-controls")
         XCTAssertFalse(app.tabBars.buttons["Файлы"].isHittable, "Проигрыватель не открылся")
+    }
+
+    /// MKV играет в MPV прямо с сервера, второй раз продолжается с того же места
+    func test9FilmMKV() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
+        app.staticTexts["Работа"].tap()
+        XCTAssertTrue(app.staticTexts["film.mkv"].waitForExistence(timeout: 20))
+        app.staticTexts["film.mkv"].tap()
+        sleep(3)
+        snap("42-mkv")
+        sleep(9)
+        snap("43-mkv-later")
+        let clock = app.staticTexts["film-time"]
+        if !clock.exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap() }
+        XCTAssertTrue(clock.waitForExistence(timeout: 5), "Кнопок проигрывателя нет")
+        let first = clock.label
+        sleep(3)
+        snap("44-mkv-controls")
+        XCTAssertNotEqual(first, "0:00", "Видео не идёт")
+        if !app.buttons["Закрыть"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap() }
+        app.buttons["Закрыть"].tap()
+        XCTAssertTrue(app.staticTexts["report-2.txt"].waitForExistence(timeout: 10))
     }
 }

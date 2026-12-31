@@ -37,7 +37,7 @@ struct FilesTab: View {
     }
 }
 
-/// Экран по адресу: одинаково для вкладок «Файлы» и «Я».
+/// Экран по адресу: одинаково для вкладок «Файлы» и «Аккаунт».
 struct FilesDestination: View {
     let route: FilesRoute
     let push: (FilesRoute) -> Void
@@ -489,7 +489,7 @@ struct ItemRow: View {
         .confirmationDialog("Удалить «\(item.name)»?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Удалить", role: .destructive) { session.perform { [item] in try await $0.delete(item.path) } }
             Button("Отменить", role: .cancel) {}
-        } message: { Text("Удалится и на сервере. Вернуть можно из корзины на вкладке «Я».") }
+        } message: { Text("Удалится и на сервере. Вернуть можно из корзины на вкладке «Аккаунт».") }
         .sheet(isPresented: $moving) {
             FolderPicker(title: "Куда перенести", action: "Перенести сюда", obstacle: { target in
                 if target == RemotePath.parent(item.path) { return "Файл уже в этой папке." }

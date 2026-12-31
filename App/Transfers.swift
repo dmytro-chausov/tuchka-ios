@@ -128,7 +128,18 @@ final class FileOpener {
         if QLPreviewController.canPreview(url as NSURL) { preview = url } else { share = SharedURL(url: url) }
     }
 
+    /// Видео, открытое в MPV.
+    var film: Film?
+
+    struct Film: Identifiable {
+        let item: RemoteItem
+        /// Готовая копия на телефоне; nil — читаем с сервера.
+        let file: URL?
+        var id: String { item.id }
+    }
+
     func open(_ item: RemoteItem) {
+        if MPVEngine.plays(item) { return film = Film(item: item, file: ready(item)) }
         if ready(item) == nil, player.canStream(item) { stream(item) } else { load([item]) { [weak self] in self?.show($0[0]) } }
     }
 

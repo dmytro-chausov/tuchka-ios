@@ -289,6 +289,34 @@ struct ServerTests {
         let dublin = try #require(await places.all.first { $0.item.path == "Photos/dublin.jpg" })
         #expect(abs(dublin.latitude - 53.3497) < 0.001 && abs(dublin.longitude + 6.2603) < 0.001)
     }
+
+    @Test func readsInPieces() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        var data = Data(capacity: 5_000_000)
+        for n in 0..<UInt32(1_250_000) { withUnsafeBytes(of: n.littleEndian) { data.append(contentsOf: $0) } }
+        try data.write(to: file)
+        let path = "куски \(UUID().uuidString.prefix(6)).mkv"
+        _ = try await client.upload(file, to: path)
+        let reader = RangeReader(client: client, path: path, size: Int64(data.count))
+        let source = data
+        let good = await withCheckedContinuation { done in
+            Thread.detachNewThread {
+                var ok = true
+                var buffer = [UInt8](repeating: 0, count: 100_000)
+                // С начала, через границу кусков, назад и в самый конец.
+                for offset in [0, 50_000, 2_097_100, 4_999_990, 10, 3_000_001] {
+                    let count = reader.read(at: Int64(offset), into: &buffer, count: buffer.count) ?? -1
+                    ok = ok && count > 0 && Data(buffer.prefix(count)) == source.subdata(in: offset..<offset + count)
+                }
+                ok = ok && reader.read(at: Int64(source.count), into: &buffer, count: 10) == 0
+                reader.cancel()
+                ok = ok && reader.read(at: 0, into: &buffer, count: 10) == nil
+                done.resume(returning: ok)
+            }
+        }
+        #expect(good)
+        try await client.delete(path)
+    }
 }
 
 private actor Collected {

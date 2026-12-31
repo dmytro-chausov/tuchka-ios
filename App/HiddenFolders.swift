@@ -180,7 +180,7 @@ struct PINSetup: View {
         NavigationStack {
             ScrollView {
                 PINPad(title: first == nil ? "Придумайте пин-код" : "Повторите пин-код",
-                       note: mismatch ? "Коды не совпали, начните сначала." : "Скрытые папки открываются на вкладке «Я» по этому коду.") { pin in
+                       note: mismatch ? "Коды не совпали, начните сначала." : "Скрытые папки открываются на вкладке «Аккаунт» по этому коду.") { pin in
                     guard let expected = first else {
                         first = pin
                         mismatch = false

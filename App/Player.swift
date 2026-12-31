@@ -2,6 +2,24 @@ import AVKit
 import CloudCore
 import SwiftUI
 
+/// Где остановились в прошлый раз.
+enum WatchedPositions {
+    private static let key = "positions"
+
+    static func position(of id: String) -> Double? { (UserDefaults.standard.dictionary(forKey: key) as? [String: Double])?[id] }
+
+    static func save(_ now: Double, of length: Double, for id: String) {
+        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]
+        all[id] = nil
+        // Досмотренное и короткое в следующий раз начнётся сначала.
+        if length > 120, now > 10, now < length - 20 {
+            if all.count >= 500, let any = all.keys.first { all[any] = nil }
+            all[id] = now
+        }
+        UserDefaults.standard.set(all, forKey: key)
+    }
+}
+
 /// Видео и музыка прямо с сервера: играет, пока докачивается. Умеет окошко поверх других программ и AirPlay.
 @MainActor
 final class StreamPlayer: NSObject {
@@ -48,7 +66,7 @@ final class StreamPlayer: NSObject {
         self.item = item
         Self.top?.present(controller, animated: true) {
             Task {
-                if let saved = self.positions[item.id], saved > 10 { await player.seek(to: CMTime(seconds: saved, preferredTimescale: 600)) }
+                if let saved = WatchedPositions.position(of: item.id) { await player.seek(to: CMTime(seconds: saved, preferredTimescale: 600)) }
                 player.play()
             }
         }
@@ -69,20 +87,9 @@ final class StreamPlayer: NSObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    /// Где остановились в прошлый раз. Помним последние двести файлов.
-    private var positions: [String: Double] {
-        get { UserDefaults.standard.dictionary(forKey: "positions") as? [String: Double] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: "positions") }
-    }
-
     private func remember() {
         guard let item, let player = controller?.player, let length = player.currentItem?.duration.seconds, length.isFinite else { return }
-        let now = player.currentTime().seconds
-        // Досмотренное и короткое начинаем сначала.
-        if length > 120, now > 10, now < length - 20 {
-            if positions.count >= 200, let any = positions.keys.first { positions[any] = nil }
-            positions[item.id] = now
-        } else { positions[item.id] = nil }
+        WatchedPositions.save(player.currentTime().seconds, of: length, for: item.id)
     }
 
     private static var top: UIViewController? {

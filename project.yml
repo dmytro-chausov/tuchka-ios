@@ -5,6 +5,7 @@ options:
   developmentLanguage: ru
 packages:
   CloudCore: { path: Packages/CloudCore }
+  MPVKit: { url: "https://github.com/mpvkit/MPVKit.git", exactVersion: 1.1.1 }
 targets:
   Tuchka:
     type: application
@@ -12,6 +13,7 @@ targets:
     sources: [App]
     dependencies:
       - package: CloudCore
+      - package: MPVKit
     info:
       path: App/Info.plist
       properties:

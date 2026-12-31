@@ -100,7 +100,7 @@ extension Error {
             switch error {
             case .badAddress: return "Проверьте адрес сервера: он выглядит как cloud.example.com."
             case .notNextcloud: return "По этому адресу нет сервера Nextcloud. Проверьте адрес."
-            case .unauthorized: return "Сервер больше не принимает этот вход. Выйдите на вкладке «Я» и войдите снова: папки и настройки сохранятся."
+            case .unauthorized: return "Сервер больше не принимает этот вход. Выйдите на вкладке «Аккаунт» и войдите снова: папки и настройки сохранятся."
             case .forbidden: return "У вас нет прав на это действие."
             case .notFound: return "Этого файла или папки на сервере уже нет."
             case .changedOnServer: return "Файл на сервере успели изменить. Обновите папку и попробуйте ещё раз."
