@@ -48,6 +48,13 @@ final class UploadQueue {
         })
     }
 
+    /// Свежий снимок, скан или запись: свой временный файл после отправки удаляем.
+    func add(captured file: URL, to folder: String) {
+        add([Item(name: file.lastPathComponent, folder: folder) {
+            (file, file.lastPathComponent, { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) })
+        }])
+    }
+
     private func add(_ items: [Item]) {
         waiting += items
         guard task == nil, !waiting.isEmpty else { return }
@@ -108,33 +115,73 @@ final class FileOpener {
     @ObservationIgnored var failed: (Error) -> Void = { _ in }
     @ObservationIgnored private var task: Task<Void, Never>?
     private let client: CloudClient
+    private let offline: OfflineStore
 
-    init(client: CloudClient) { self.client = client }
-
-    func open(_ item: RemoteItem) {
-        load(item) { [weak self] url in
-            if QLPreviewController.canPreview(url as NSURL) { self?.preview = url } else { self?.share = SharedURL(url: url) }
-        }
+    init(client: CloudClient, offline: OfflineStore) {
+        self.client = client
+        self.offline = offline
     }
 
-    func send(_ item: RemoteItem) { load(item) { [weak self] in self?.share = SharedURL(url: $0) } }
+    private func show(_ url: URL) {
+        if QLPreviewController.canPreview(url as NSURL) { preview = url } else { share = SharedURL(url: url) }
+    }
 
-    private func load(_ item: RemoteItem, then finish: @escaping (URL) -> Void) {
+    func open(_ item: RemoteItem) { load([item]) { [weak self] in self?.show($0[0]) } }
+
+    func send(_ items: [RemoteItem]) { load(items) { [weak self] in self?.share = SharedURL(urls: $0) } }
+
+    func open(_ version: FileVersion, of item: RemoteItem) {
+        let url = Cache.url("versions", item.id + "#" + version.id).appending(path: item.name)
+        if FileManager.default.fileExists(atPath: url.path) { return show(url) }
+        start(named: item.name) { [client] progress in
+            try await client.download(version, of: item, to: url, progress: progress)
+            return [url]
+        } then: { [weak self] in self?.show($0[0]) }
+    }
+
+    private func place(_ item: RemoteItem) -> URL { Cache.url("files", item.id + item.etag).appending(path: item.name) }
+
+    /// Готовая копия этой версии файла на телефоне.
+    private func ready(_ item: RemoteItem) -> URL? {
+        if let url = offline.file(for: item) { return url }
+        let url = place(item)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    private func load(_ items: [RemoteItem], then finish: @escaping ([URL]) -> Void) {
+        let found = items.compactMap(ready)
+        if found.count == items.count { return finish(found) }
+        start(named: items.count == 1 ? items[0].name : plural(items.count, "файл", "файла", "файлов")) { [client, weak self] progress in
+            var urls: [URL] = []
+            for item in items {
+                guard let self else { throw CancellationError() }
+                if let url = self.ready(item) { urls.append(url); continue }
+                do {
+                    try await client.download(item.path, to: self.place(item), progress: progress)
+                    urls.append(self.place(item))
+                } catch let error as URLError where error.code != .cancelled {
+                    // Связи нет, но на телефоне может лежать прежняя версия.
+                    guard let old = self.offline.file(for: item, anyVersion: true) else { throw error }
+                    urls.append(old)
+                }
+            }
+            return urls
+        } then: { finish($0) }
+    }
+
+    private func start(named name: String, _ work: @escaping @MainActor (@escaping ProgressHandler) async throws -> [URL], then finish: @escaping ([URL]) -> Void) {
         guard task == nil else { return }
-        let url = Cache.url("files", item.id + item.etag).appending(path: item.name)
-        if FileManager.default.fileExists(atPath: url.path) { return finish(url) }
         progress = 0
         task = Task {
             defer { task = nil; loadingName = nil }
             // Маленький файл приходит быстрее, чем успело бы мелькнуть окно.
             let banner = Task {
                 try await Task.sleep(for: .milliseconds(300))
-                loadingName = item.name
+                loadingName = name
             }
             defer { banner.cancel() }
             do {
-                try await client.download(item.path, to: url) { [weak self] value in Task { @MainActor in self?.progress = value } }
-                finish(url)
+                finish(try await work { [weak self] value in Task { @MainActor in self?.progress = value } })
             } catch { failed(error) }
         }
     }

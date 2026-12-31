@@ -36,8 +36,9 @@ struct PhotosTab: View {
                                 Button { session.opener.open(item) } label: { PhotoCell(item: item) }
                                     .buttonStyle(.plain)
                                     .contextMenu {
-                                        Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send(item) }
+                                        Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send([item]) }
                                         if item.canShare { Button("Ссылка на сервер", systemImage: "link") { session.shareLink(for: item) } }
+                                        Button("Доступ и версии", systemImage: "person.2") { session.details = .init(item: item, page: .access) }
                                     }
                             }
                         }
@@ -163,6 +164,7 @@ struct PhotoUploadSettings: View {
     @Environment(PhotoUploader.self) private var uploader
     @Environment(AppSettings.self) private var settings
     @State private var choosing = false
+    @State private var choosingFolder = false
 
     var body: some View {
         @Bindable var uploader = uploader
@@ -179,8 +181,20 @@ struct PhotoUploadSettings: View {
                     Toggle("Вместе с видео", isOn: $uploader.includesVideos)
                 }
             } footer: {
-                Text("Фото попадают в папку «\(PhotoUploader.remoteFolder)» по годам и месяцам. Сами по себе фото с iPhone не удаляются.")
+                Text("Фото с iPhone сами по себе не удаляются.")
             }
+            Section {
+                Button { choosingFolder = true } label: {
+                    LabeledContent("Папка на сервере") { Text(uploader.options.remoteFolder.isEmpty ? "Файлы" : uploader.options.remoteFolder) }
+                }
+                .foregroundStyle(.primary)
+                Picker("Внутри неё", selection: $uploader.options.layout) {
+                    ForEach(PhotoOptions.Layout.allCases) { Text($0.title).tag($0) }
+                }
+                NavigationLink { AlbumPicker() } label: {
+                    LabeledContent("Альбомы", value: uploader.options.albumIDs.isEmpty ? "Все фото" : uploader.options.albumIDs.count.formatted())
+                }
+            } header: { Text("Откуда и куда") } footer: { Text("Уже отправленные снимки останутся на прежнем месте.") }
             if let problem = uploader.problem {
                 Section {
                     Text(problem)
@@ -229,8 +243,49 @@ struct PhotoUploadSettings: View {
                 Text("Действует и на папки. Пока приложение закрыто, iOS сама решает, когда дать ему поработать, обычно несколько раз в день. Чтобы всё ушло сразу, откройте приложение.")
             }
         }
+        .sheet(isPresented: $choosingFolder) {
+            FolderPicker(title: "Куда отправлять фото", action: "Выбрать эту папку", obstacle: { _ in nil }) { uploader.options.folder = $0 }
+        }
         .navigationTitle("Автозагрузка")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Какие альбомы iPhone отправлять. Ничего не выбрано — значит всё.
+private struct AlbumPicker: View {
+    @Environment(PhotoUploader.self) private var uploader
+    @State private var albums: [PhotoUploader.Album] = []
+
+    var body: some View {
+        List {
+            Section {
+                row("Все фото", count: nil, on: uploader.options.albumIDs.isEmpty) { uploader.setAlbums([]) }
+            }
+            Section {
+                ForEach(albums) { album in
+                    let chosen = uploader.options.albumIDs.contains(album.id)
+                    row(album.title, count: album.count, on: chosen) {
+                        uploader.setAlbums(chosen ? uploader.options.albumIDs.filter { $0 != album.id } : uploader.options.albumIDs + [album.id])
+                    }
+                }
+            } footer: { if albums.isEmpty { Text("Альбомы появятся, когда вы включите автозагрузку и разрешите доступ к фото.") } }
+        }
+        .navigationTitle("Альбомы")
+        .task { albums = uploader.albums() }
+    }
+
+    private func row(_ title: String, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).foregroundStyle(.primary)
+                Spacer()
+                if let count { Text(count.formatted()).foregroundStyle(.secondary) }
+                Image(systemName: "checkmark").foregroundStyle(.tint).opacity(on ? 1 : 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

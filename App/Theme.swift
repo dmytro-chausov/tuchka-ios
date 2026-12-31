@@ -230,6 +230,8 @@ struct ShareSheet: UIViewControllerRepresentable {
 }
 
 struct SharedURL: Identifiable {
-    let url: URL
-    var id: URL { url }
+    let id = UUID()
+    let urls: [URL]
+    init(url: URL) { urls = [url] }
+    init(urls: [URL]) { self.urls = urls }
 }

@@ -31,6 +31,14 @@ struct SettingsTab: View {
                         LabeledContent("Занято", value: storage.total.map { "\(storage.used.bytes) из \($0.bytes)" } ?? storage.used.bytes)
                     }
                 }
+                Section {
+                    ForEach([CollectionView.Kind.recent, .favorites, .sharedWithMe, .sharedByMe], id: \.self) { kind in
+                        NavigationLink(value: FilesRoute.collection(kind)) { Label(kind.title, systemImage: kind.symbol) }
+                    }
+                    NavigationLink(value: FilesRoute.offline) { Label("Без интернета", systemImage: "arrow.down.circle") }
+                    NavigationLink(value: FilesRoute.trash) { Label("Корзина", systemImage: "trash") }
+                    NavigationLink(value: FilesRoute.hidden("")) { Label("Скрытые папки", systemImage: "eye.slash") }
+                }
                 Section("Цвет") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 10)], spacing: 14) {
                         ForEach(Accent.allCases) { accent in
@@ -59,12 +67,12 @@ struct SettingsTab: View {
                     Toggle("Только по Wi‑Fi", isOn: $settings.wifiOnly)
                 }
                 Section {
-                    NavigationLink(value: FilesRoute.hidden("")) { Label("Скрытые папки", systemImage: "eye.slash") }
+                    Toggle("Снимки камеры сохранять в «Фото»", isOn: $settings.savesToCameraRoll)
                     Toggle("Закрывать на Face ID", isOn: Binding(get: { settings.lockEnabled }, set: setLock))
                     Button { Cache.clear(); cacheSize = 0 } label: {
                         LabeledContent("Очистить скачанное для просмотра", value: cacheSize?.bytes ?? "…")
                     }
-                } header: { Text("Этот iPhone") } footer: { Text("Папки синхронизации очистка не трогает.") }
+                } header: { Text("Этот iPhone") } footer: { Text("Папки синхронизации и файлы «Без интернета» очистка не трогает.") }
                 Section {
                     Button("Выйти", role: .destructive) { leaving = true }
                         .confirmationDialog("Выйти из аккаунта?", isPresented: $leaving, titleVisibility: .visible) {
@@ -78,9 +86,11 @@ struct SettingsTab: View {
             }
             .navigationTitle("Я")
             .navigationDestination(for: FilesRoute.self) { route in
-                if case .hidden(let folder) = route, !folder.isEmpty {
-                    if hidden.isOpen { FolderView(path: folder, revealsHidden: true, push: { path.append($0) }) }
-                } else { HiddenFoldersView(push: { path.append($0) }) }
+                switch route {
+                case .hidden(""): HiddenFoldersView(push: { path.append($0) })
+                case .hidden(let folder): if hidden.isOpen { FolderView(path: folder, revealsHidden: true, push: { path.append($0) }) }
+                default: FilesDestination(route: route, push: { path.append($0) })
+                }
             }
             // Вышли со страницы или свернули приложение: снова нужен пин-код.
             .onChange(of: path.isEmpty) { _, empty in if empty { hidden.lock() } }

@@ -2,11 +2,9 @@ import CloudCore
 import Photos
 import SwiftUI
 
-/// Сам отправляет новые фото и видео с iPhone на сервер, в папку «Фото с iPhone/год/месяц».
+/// Сам отправляет новые фото и видео с iPhone на сервер, обычно в папку «Фото с iPhone/год/месяц».
 @MainActor @Observable
 final class PhotoUploader: NSObject {
-    static let remoteFolder = "Фото с iPhone"
-
     private struct State: Codable {
         var enabled = false
         var includesVideos = true
@@ -177,8 +175,43 @@ final class PhotoUploader: NSObject {
     private func allAssets() -> [PHAsset] {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
-        let found = PHAsset.fetchAssets(with: options)
-        return found.objects(at: IndexSet(integersIn: 0..<found.count))
+        func list(_ found: PHFetchResult<PHAsset>) -> [PHAsset] { found.objects(at: IndexSet(integersIn: 0..<found.count)) }
+        let chosen = self.options.albumIDs
+        guard !chosen.isEmpty else { return list(PHAsset.fetchAssets(with: options)) }
+        // Один снимок может лежать в нескольких альбомах.
+        var seen = Set<String>(), result: [PHAsset] = []
+        PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: chosen, options: nil).enumerateObjects { album, _, _ in
+            result += list(PHAsset.fetchAssets(in: album, options: options)).filter { seen.insert($0.localIdentifier).inserted }
+        }
+        return result
+    }
+
+    struct Album: Identifiable {
+        let id: String
+        let title: String
+        let count: Int
+    }
+
+    /// Альбомы, которые человек создал сам, и несколько готовых: избранное, снимки экрана.
+    func albums() -> [Album] {
+        guard [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite)) else { return [] }
+        var result: [Album] = []
+        func add(_ found: PHFetchResult<PHAssetCollection>) {
+            found.enumerateObjects { album, _, _ in
+                let count = PHAsset.fetchAssets(in: album, options: nil).count
+                if count > 0 { result.append(Album(id: album.localIdentifier, title: album.localizedTitle ?? "Альбом", count: count)) }
+            }
+        }
+        for type in [PHAssetCollectionSubtype.smartAlbumFavorites, .smartAlbumScreenshots, .smartAlbumSelfPortraits, .smartAlbumLivePhotos, .smartAlbumVideos] {
+            add(PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: type, options: nil))
+        }
+        add(PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil))
+        return result
+    }
+
+    func setAlbums(_ ids: [String]) {
+        options.albums = ids.isEmpty ? nil : ids
+        start()
     }
 
     private func pendingAssets() -> [PHAsset] {
@@ -239,8 +272,7 @@ final class PhotoUploader: NSObject {
     }
 
     private func prepareFolder(for asset: PHAsset, _ known: inout Set<String>) async throws -> String {
-        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: asset.creationDate ?? .now)
-        let folder = "\(Self.remoteFolder)/\(String(format: "%04d/%02d", parts.year ?? 1970, parts.month ?? 1))"
+        let folder = options.destination(asset.creationDate ?? .now)
         if !known.contains(folder) {
             try await client.ensureFolder(folder)
             known.insert(folder)

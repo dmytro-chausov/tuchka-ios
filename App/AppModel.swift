@@ -102,6 +102,16 @@ final class Session {
     let opener: FileOpener
     let hidden: HiddenFolders
     let documents: Documents
+    let offline: OfflineStore
+    /// Открытое окно «Доступ, версии, комментарии».
+    var details: Details?
+
+    struct Details: Identifiable {
+        let item: RemoteItem
+        let page: DetailsView.Page
+        var id: String { item.id + page.rawValue }
+    }
+
     /// Меняется после любой правки на сервере, открытые папки перечитываются.
     private(set) var revision = 0
     @ObservationIgnored private weak var app: AppModel?
@@ -114,7 +124,8 @@ final class Session {
         photos = PhotoUploader(client: client, folder: folder)
         sync = SyncStore(client: client, folder: folder)
         uploads = UploadQueue(client: client)
-        opener = FileOpener(client: client)
+        offline = OfflineStore(client: client, folder: folder)
+        opener = FileOpener(client: client, offline: offline)
         hidden = HiddenFolders(account: account.id, folder: folder)
         documents = Documents(client: client)
         uploads.finished = { [weak self] in self?.touch() }
@@ -129,7 +140,7 @@ final class Session {
         return folder
     }
 
-    var isBusy: Bool { photos.isRunning || sync.isRunning || uploads.isRunning }
+    var isBusy: Bool { photos.isRunning || sync.isRunning || uploads.isRunning || offline.isRunning }
 
     func touch() { revision += 1 }
 
@@ -137,12 +148,14 @@ final class Session {
         Task { await documents.load() }
         photos.start()
         sync.startAutomatic()
+        offline.refresh(automatic: true)
     }
 
     func stop() {
         photos.stop()
         sync.stop()
         uploads.stop()
+        offline.stop()
         opener.cancel()
     }
 
@@ -150,6 +163,7 @@ final class Session {
         await photos.wait()
         await sync.wait()
         await uploads.wait()
+        await offline.wait()
     }
 
     /// Правка на сервере: ошибку показываем, успех обновляет списки.
@@ -167,15 +181,32 @@ final class Session {
 
     /// Перенос и переименование: скрытая папка остаётся скрытой и на новом месте.
     func move(_ item: RemoteItem, to path: String) {
-        perform { [hidden] client in
+        perform { [hidden, offline] client in
             try await client.move(item.path, to: path)
+            await offline.moved(item, to: path)
             if item.isFolder { await hidden.moved(item.path, to: path) }
+        }
+    }
+
+    func moveAll(_ items: [RemoteItem], to folder: String) {
+        perform { [hidden, offline] client in
+            for item in items {
+                let path = RemotePath.join(folder, item.name)
+                try await client.move(item.path, to: path)
+                await offline.moved(item, to: path)
+                if item.isFolder { await hidden.moved(item.path, to: path) }
+            }
         }
     }
 
     func shareLink(for item: RemoteItem) {
         Task {
-            do { opener.share = SharedURL(url: try await client.createPublicLink(item.path)) } catch { app?.show(error) }
+            do {
+                // Ссылка уже могла быть: вторую без нужды не плодим.
+                let known = try? await client.shares(of: item.path).first { $0.kind == .link && $0.link != nil }
+                let link = if let known { known } else { try await client.createLink(item.path) }
+                if let url = link.link { opener.share = SharedURL(url: url) }
+            } catch { app?.show(error) }
         }
     }
 }

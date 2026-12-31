@@ -13,6 +13,35 @@ struct PhotoOptions: Codable, Equatable {
     /// После загрузки iPhone спрашивает, удалить ли снимки.
     var deletesUploaded = false
 
+    // Появились позже остальных: в сохранённых настройках их может не быть.
+    var folder: String?
+    var folders: Layout?
+    var albums: [String]?
+
+    enum Layout: String, Codable, CaseIterable, Identifiable {
+        case months, years, flat
+        var id: Self { self }
+        var title: String { switch self { case .months: "По годам и месяцам"; case .years: "По годам"; case .flat: "Всё вместе" } }
+    }
+
+    var remoteFolder: String { folder ?? "Фото с iPhone" }
+    var layout: Layout {
+        get { folders ?? .months }
+        set { folders = newValue }
+    }
+    var albumIDs: [String] { albums ?? [] }
+
+    /// Папка на сервере для снимка, сделанного в этот день.
+    func destination(_ date: Date) -> String {
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: date)
+        let year = String(format: "%04d", parts.year ?? 1970), month = String(format: "%02d", parts.month ?? 1)
+        switch layout {
+        case .months: return RemotePath.join(remoteFolder, year + "/" + month)
+        case .years: return RemotePath.join(remoteFolder, year)
+        case .flat: return remoteFolder
+        }
+    }
+
     static let defaultMask = "yy-MM-dd HH-mm-ss"
 
     /// Имя без расширения. Последние цифры имени из камеры не дают двум снимкам одной секунды совпасть.

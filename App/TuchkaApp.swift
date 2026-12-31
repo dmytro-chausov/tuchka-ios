@@ -78,6 +78,7 @@ struct RootView: View {
                 .environment(session.opener)
                 .environment(session.hidden)
                 .environment(session.documents)
+                .environment(session.offline)
                 .modifier(SessionPresentations(session: session))
                 .id(session.account.id)
             } else {
@@ -100,7 +101,8 @@ private struct SessionPresentations: ViewModifier {
         @Bindable var documents = session.documents
         content
             .quickLookPreview($opener.preview)
-            .sheet(item: $opener.share) { ShareSheet(items: [$0.url]).presentationDetents([.medium, .large]) }
+            .sheet(item: $opener.share) { ShareSheet(items: $0.urls).presentationDetents([.medium, .large]) }
+            .sheet(item: $session.details) { DetailsView(item: $0.item, page: $0.page) }
             .sheet(item: $hidden.pending) { _ in PINSetup() }
             .fullScreenCover(item: $documents.current, onDismiss: session.touch) { EditorView(document: $0) }
             .overlay {
