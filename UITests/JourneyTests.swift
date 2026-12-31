@@ -314,6 +314,7 @@ final class JourneyTests: XCTestCase {
         let place = files.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Nextcloud' OR label CONTAINS 'Мои файлы'")).firstMatch
         XCTAssertTrue(place.waitForExistence(timeout: 10), "Сервера нет в «Файлах»")
         place.tap()
+        if files.buttons["Turn On"].waitForExistence(timeout: 4) { files.buttons["Turn On"].tap(); sleep(2); if place.exists, !files.staticTexts["Documents"].exists { place.tap() } }
         sleep(10)
         snap("83-files-server")
         XCTAssertTrue(files.staticTexts["Documents"].waitForExistence(timeout: 20), "Папки сервера не видны")
