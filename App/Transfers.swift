@@ -116,8 +116,10 @@ final class FileOpener {
     @ObservationIgnored private var task: Task<Void, Never>?
     private let client: CloudClient
     private let offline: OfflineStore
+    @ObservationIgnored let player: StreamPlayer
 
     init(client: CloudClient, offline: OfflineStore) {
+        player = StreamPlayer(client: client)
         self.client = client
         self.offline = offline
     }
@@ -126,7 +128,28 @@ final class FileOpener {
         if QLPreviewController.canPreview(url as NSURL) { preview = url } else { share = SharedURL(url: url) }
     }
 
-    func open(_ item: RemoteItem) { load([item]) { [weak self] in self?.show($0[0]) } }
+    func open(_ item: RemoteItem) {
+        if ready(item) == nil, player.canStream(item) { stream(item) } else { load([item]) { [weak self] in self?.show($0[0]) } }
+    }
+
+    private func stream(_ item: RemoteItem) {
+        guard task == nil else { return }
+        progress = 0
+        var asset: AVURLAsset?
+        task = Task {
+            let banner = Task {
+                try await Task.sleep(for: .milliseconds(500))
+                loadingName = item.name
+            }
+            // Не вышло сыграть с сервера: скачиваем и открываем как обычный файл, там же покажется и ошибка связи.
+            do { asset = try await player.prepare(item) } catch { Journal.shared.write("Видео с сервера", error) }
+            banner.cancel()
+            loadingName = nil
+            task = nil
+            guard !Task.isCancelled else { return }
+            if let asset { player.show(asset, item) } else { load([item]) { [weak self] in self?.show($0[0]) } }
+        }
+    }
 
     func send(_ items: [RemoteItem]) { load(items) { [weak self] in self?.share = SharedURL(urls: $0) } }
 

@@ -79,6 +79,7 @@ final class AppModel {
         if let session, session.hidden.isOpen {
             session.hidden.lock()
             session.opener.preview = nil
+            session.opener.player.close()
         }
         guard let session, session.isBusy || session.photos.isEnabled else { return }
         var id = UIBackgroundTaskIdentifier.invalid
@@ -184,6 +185,7 @@ final class Session {
         uploads.stop()
         offline.stop()
         opener.cancel()
+        opener.player.close()
     }
 
     func waitUntilIdle() async {

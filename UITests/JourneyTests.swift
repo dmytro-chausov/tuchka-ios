@@ -248,4 +248,18 @@ final class JourneyTests: XCTestCase {
         app.buttons["Отменить"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Что нового"].waitForExistence(timeout: 10))
     }
+
+    /// Видео играет с сервера, не скачиваясь целиком
+    func test9Video() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
+        for _ in 0..<6 where !(app.staticTexts["Nextcloud intro.mp4"].exists && app.staticTexts["Nextcloud intro.mp4"].isHittable) { app.swipeUp() }
+        app.staticTexts["Nextcloud intro.mp4"].tap()
+        sleep(8)
+        snap("40-video")
+        app.windows.firstMatch.tap()
+        sleep(1)
+        snap("41-video-controls")
+        XCTAssertFalse(app.tabBars.buttons["Файлы"].isHittable, "Проигрыватель не открылся")
+    }
 }
