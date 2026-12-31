@@ -2,7 +2,7 @@ name: Экраны
 # Настоящий сервер Nextcloud и симулятор iPhone: собирает приложение и снимает его экраны
 on: workflow_dispatch
 permissions:
-  contents: read
+  contents: write
 jobs:
   sim:
     runs-on: macos-26
@@ -20,6 +20,9 @@ jobs:
         run: tools/server.sh
       - name: Экраны
         run: tools/screens.sh "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Tuchka.app"
-      - uses: actions/upload-artifact@v4
+      - name: Снимки в пробный выпуск
         if: always()
-        with: { name: screens, path: shots, if-no-files-found: ignore }
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete screens --yes --cleanup-tag 2>/dev/null || true
+          gh release create screens shots/*.png --prerelease --title "Экраны" --notes "Снимки из симулятора, данные вымышленные."
