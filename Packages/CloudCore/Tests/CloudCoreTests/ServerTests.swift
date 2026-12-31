@@ -1,0 +1,151 @@
+import Foundation
+import Testing
+@testable import CloudCore
+
+private let environment = ProcessInfo.processInfo.environment
+
+/// Проверки на настоящем сервере. Включаются переменными NC_URL, NC_USER, NC_PASSWORD.
+@Suite(.enabled(if: environment["NC_URL"] != nil), .serialized)
+struct ServerTests {
+    let client: CloudClient
+    let folder = "тест & 100% +#\(UUID().uuidString.prefix(6))"
+    let work = FileManager.default.temporaryDirectory.appending(path: "tuchka-\(UUID().uuidString)")
+
+    init() throws {
+        let account = Account(server: URL(string: environment["NC_URL"]!)!, loginName: environment["NC_USER"]!,
+                              userID: environment["NC_USER"]!, displayName: "")
+        client = CloudClient(account: account, password: environment["NC_PASSWORD"]!, userAgent: "Tuchka-test")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+    }
+
+    func write(_ text: String, _ url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+    }
+    func put(_ text: String, _ path: String) async throws {
+        let url = work.appending(path: UUID().uuidString)
+        try write(text, url)
+        _ = try await client.upload(url, to: path)
+    }
+    func read(_ url: URL) throws -> String { String(decoding: try Data(contentsOf: url), as: UTF8.self) }
+    func engine(_ local: URL, _ name: String) -> SyncEngine {
+        SyncEngine(client: client, remoteRoot: folder, localRoot: local, stateFile: work.appending(path: "state-\(name)/s.json"))
+    }
+
+    @Test func fileOperations() async throws {
+        try await client.ensureFolder(folder + "/вложенная/ещё")
+        try await put("привет", folder + "/a+b & c.txt")
+        let children = try await client.list(folder).children
+        #expect(Set(children.map(\.name)) == ["вложенная", "a+b & c.txt"])
+        let item = try #require(children.first { !$0.isFolder })
+        #expect(item.size == 12 && !item.etag.isEmpty && !item.fileID.isEmpty)
+
+        try await client.setFavorite(item.path, true)
+        #expect(try await client.favorites().contains { $0.path == item.path })
+        #expect(try await client.search("a+b & c").contains { $0.path == item.path })
+        try await client.move(item.path, to: folder + "/вложенная/новое.txt")
+        await #expect(throws: CloudError.notFound) { try await client.item(at: item.path) }
+
+        let source = work.appending(path: "x"); try write("x", source)
+        await #expect(throws: CloudError.changedOnServer) {
+            _ = try await client.upload(source, to: folder + "/вложенная/новое.txt", overwrite: .never)
+        }
+        await #expect(throws: CloudError.changedOnServer) {
+            _ = try await client.upload(source, to: folder + "/вложенная/новое.txt", overwrite: .ifMatches("старый"))
+        }
+        let link = try await client.createPublicLink(folder + "/вложенная/новое.txt")
+        #expect(link.path.contains("/s/"))
+        #expect(try await client.userInfo().id == client.account.userID)
+        try await client.delete(folder)
+    }
+
+    @Test func chunkedUpload() async throws {
+        try await client.ensureFolder(folder)
+        let source = work.appending(path: "big"), back = work.appending(path: "back")
+        var data = Data(count: 23 * 1024 * 1024)
+        for i in stride(from: 0, to: data.count, by: 4099) { data[i] = UInt8(truncatingIfNeeded: i / 4099) }
+        try data.write(to: source)
+        let result = try await client.upload(source, to: folder + "/большой файл.bin", modified: Date(timeIntervalSince1970: 1_600_000_000), overwrite: .never)
+        let item = try await client.item(at: folder + "/большой файл.bin")
+        #expect(item.etag == result.etag && item.modified == Date(timeIntervalSince1970: 1_600_000_000))
+        try await client.download(item.path, to: back)
+        #expect(try Data(contentsOf: back) == data)
+        await #expect(throws: CloudError.changedOnServer) { _ = try await client.upload(source, to: item.path, overwrite: .never) }
+        try await client.delete(folder)
+    }
+
+    @Test func wrongPassword() async {
+        let bad = CloudClient(account: client.account, password: "нет", userAgent: "Tuchka-test")
+        await #expect(throws: CloudError.unauthorized) { try await bad.list("") }
+    }
+
+    @Test func loginFlowWaitsAndCancels() async throws {
+        let flow = LoginFlow(userAgent: "Tuchka-test")
+        let ticket = try await flow.start(server: client.account.server)
+        #expect(ticket.loginPage.host == client.account.server.host)
+        let waiting = Task { try await flow.wait(for: ticket, interval: .milliseconds(100)) }
+        try await Task.sleep(for: .seconds(1))
+        waiting.cancel()
+        await #expect(throws: CancellationError.self) { try await waiting.value }
+    }
+
+    /// Два «телефона» и сервер проходят через правки, удаления и конфликт.
+    @Test func twoWaySync() async throws {
+        try await client.ensureFolder(folder + "/папка")
+        try await put("один", folder + "/1.txt")
+        try await put("два", folder + "/папка/2.txt")
+        let a = work.appending(path: "A"), b = work.appending(path: "B")
+        let ea = engine(a, "a"), eb = engine(b, "b")
+
+        #expect(try await ea.run().downloaded == 2)
+        _ = try await eb.run()
+        #expect(try read(a.appending(path: "папка/2.txt")) == "два")
+        #expect(try await ea.run().isEmpty)
+
+        // Правка и новый файл в новой папке доходят до второго телефона.
+        try write("один, правка", a.appending(path: "1.txt"))
+        try write("новый", a.appending(path: "свежая/глубже/3.txt"))
+        #expect(try await ea.run().uploaded == 2)
+        #expect(try await eb.run().downloaded == 2)
+        #expect(try read(b.appending(path: "1.txt")) == "один, правка")
+        #expect(try read(b.appending(path: "свежая/глубже/3.txt")) == "новый")
+
+        // Одновременная правка: обе версии живы на обоих телефонах.
+        try write("версия A", a.appending(path: "1.txt"))
+        try write("версия Б", b.appending(path: "1.txt"))
+        _ = try await ea.run()
+        let report = try await eb.run()
+        #expect(report.conflicts.count == 1 && report.failures.isEmpty)
+        #expect(try read(b.appending(path: "1.txt")) == "версия A")
+        let copy = try #require(report.conflicts.first)
+        #expect(try read(b.appending(path: copy)) == "версия Б")
+        _ = try await ea.run()
+        #expect(try read(a.appending(path: copy)) == "версия Б")
+
+        // Удаление папки на одном телефоне доходит до другого.
+        try FileManager.default.removeItem(at: a.appending(path: "папка"))
+        #expect(try await ea.run().deletedRemotely == 1)
+        #expect(try await eb.run().deletedLocally == 1)
+        #expect(!FileManager.default.fileExists(atPath: b.appending(path: "папка").path))
+
+        // Потеря состояния не удаляет и не дублирует файлы.
+        let fresh = try await engine(a, "fresh").run()
+        #expect(fresh.conflicts.isEmpty && fresh.uploaded == 0 && fresh.deletedRemotely == 0 && fresh.deletedLocally == 0)
+        #expect(try LocalScanner.scan(a).keys.sorted() == LocalScanner.scan(b).keys.sorted())
+        try await client.delete(folder)
+    }
+
+    @Test func emptiedPhoneFolderDoesNotWipeServer() async throws {
+        try await client.ensureFolder(folder)
+        for i in 0..<6 { try await put("\(i)", folder + "/\(i).txt") }
+        let a = work.appending(path: "A"), e = engine(a, "a")
+        _ = try await e.run()
+        for i in 0..<6 { try FileManager.default.removeItem(at: a.appending(path: "\(i).txt")) }
+        await #expect(throws: SyncError.tooManyDeletions(local: 0, remote: 6)) { try await e.run() }
+        #expect(try await client.list(folder).children.count == 6)
+        #expect(try await e.run(allowMassDeletion: true).deletedRemotely == 6)
+        try FileManager.default.removeItem(at: a)
+        try await client.delete(folder)
+        await #expect(throws: (any Error).self) { try await e.run() }
+    }
+}

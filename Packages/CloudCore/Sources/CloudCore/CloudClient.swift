@@ -1,0 +1,333 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Клиент сервера Nextcloud: файлы по WebDAV, остальное (профиль, ссылки) по OCS.
+public final class CloudClient: Sendable {
+    public enum Overwrite: Sendable, Equatable {
+        case always
+        /// Только если файла ещё нет.
+        case never
+        /// Только если на сервере всё ещё эта версия.
+        case ifMatches(String)
+    }
+
+    public struct UploadResult: Sendable, Equatable {
+        public var etag: String
+        public var fileID: String
+    }
+
+    public let account: Account
+    private let authorization: String
+    private let userAgent: String
+    private let transport: Transport
+    private let chunkSize: Int64
+
+    public init(account: Account, password: String, userAgent: String, chunkSize: Int64 = 10 * 1024 * 1024) {
+        self.account = account
+        self.userAgent = userAgent
+        self.chunkSize = max(chunkSize, 5 * 1024 * 1024) // меньше 5 МБ сервер не принимает
+        authorization = "Basic " + Data("\(account.loginName):\(password)".utf8).base64EncodedString()
+        transport = Transport(followsRedirects: false, trustedCertificate: account.trustedCertificate)
+    }
+
+    deinit { transport.invalidate() }
+
+    // MARK: Адреса
+
+    private func url(_ encodedPath: String, query: [URLQueryItem] = []) -> URL {
+        var parts = URLComponents(url: account.server, resolvingAgainstBaseURL: false)!
+        parts.percentEncodedPath += "/" + encodedPath
+        if !query.isEmpty {
+            parts.queryItems = query
+            // Foundation оставляет «+» как есть, а PHP читает его как пробел.
+            parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        return parts.url!
+    }
+
+    private var filesRoot: String { "remote.php/dav/files/" + RemotePath.encode(component: account.userID) }
+
+    private func fileURL(_ path: String) -> URL {
+        url(path.isEmpty ? filesRoot + "/" : filesRoot + "/" + RemotePath.encode(path))
+    }
+
+    private var davRootPath: String {
+        account.server.path + "/remote.php/dav/files/" + account.userID
+    }
+
+    private func request(_ method: String, _ url: URL, headers: [String: String] = [:], body: String? = nil) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue(authorization, forHTTPHeaderField: "Authorization")
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("true", forHTTPHeaderField: "OCS-APIRequest")
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        if let body {
+            request.httpBody = Data(body.utf8)
+            if headers["Content-Type"] == nil {
+                request.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
+            }
+        }
+        return request
+    }
+
+    private func check(_ response: HTTPURLResponse) throws {
+        switch response.statusCode {
+        case 200..<300: return
+        case 300..<400: throw CloudError.redirected(response.value(forHTTPHeaderField: "Location") ?? "")
+        default: throw CloudError.from(status: response.statusCode)
+        }
+    }
+
+    @discardableResult
+    private func send(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await transport.data(request)
+        try check(response)
+        return data
+    }
+
+    // MARK: Списки
+
+    private static let namespaces = #"xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns""#
+    private static let properties = """
+    <d:prop><d:getetag/><d:getlastmodified/><d:resourcetype/><d:getcontenttype/><d:getcontentlength/>\
+    <oc:size/><oc:fileid/><oc:permissions/><oc:favorite/><nc:has-preview/></d:prop>
+    """
+
+    private func items(_ request: URLRequest) async throws -> [RemoteItem] {
+        let (data, response) = try await transport.data(request)
+        try check(response)
+        guard response.statusCode == 207 else { throw CloudError.badResponse }
+        return try MultiStatusParser.parse(data, rootPath: davRootPath)
+    }
+
+    private func propfind(_ path: String, depth: Int) async throws -> [RemoteItem] {
+        try await items(request("PROPFIND", fileURL(path), headers: ["Depth": String(depth)],
+                                body: #"<?xml version="1.0"?><d:propfind \#(Self.namespaces)>\#(Self.properties)</d:propfind>"#))
+    }
+
+    public func item(at path: String) async throws -> RemoteItem {
+        guard let item = try await propfind(path, depth: 0).first else { throw CloudError.badResponse }
+        return item
+    }
+
+    /// Сама папка и её содержимое.
+    public func list(_ path: String) async throws -> (folder: RemoteItem, children: [RemoteItem]) {
+        let all = try await propfind(path, depth: 1)
+        guard let folder = all.first(where: { $0.path == path }) else { throw CloudError.badResponse }
+        return (folder, all.filter { $0.path != path })
+    }
+
+    public func favorites() async throws -> [RemoteItem] {
+        try await items(request("REPORT", fileURL(""), body: """
+        <?xml version="1.0"?><oc:filter-files \(Self.namespaces)>\(Self.properties)\
+        <oc:filter-rules><oc:favorite>1</oc:favorite></oc:filter-rules></oc:filter-files>
+        """))
+    }
+
+    public func search(_ text: String, limit: Int = 100) async throws -> [RemoteItem] {
+        let pattern = text.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "%", with: "\\%").replacingOccurrences(of: "_", with: "\\_")
+        return try await items(request("SEARCH", url("remote.php/dav/"), headers: ["Content-Type": "text/xml"], body: """
+        <?xml version="1.0"?><d:searchrequest \(Self.namespaces)><d:basicsearch>\
+        <d:select>\(Self.properties)</d:select>\
+        <d:from><d:scope><d:href>/files/\(RemotePath.encode(component: account.userID))</d:href><d:depth>infinity</d:depth></d:scope></d:from>\
+        <d:where><d:like><d:prop><d:displayname/></d:prop><d:literal>%\(pattern.xmlEscaped)%</d:literal></d:like></d:where>\
+        <d:orderby><d:order><d:prop><d:getlastmodified/></d:prop><d:descending/></d:order></d:orderby>\
+        <d:limit><d:nresults>\(limit)</d:nresults></d:limit></d:basicsearch></d:searchrequest>
+        """))
+    }
+
+    // MARK: Действия
+
+    public func createFolder(_ path: String) async throws {
+        try await send(request("MKCOL", fileURL(path)))
+    }
+
+    /// Создаёт папку вместе с недостающими родителями.
+    public func ensureFolder(_ path: String) async throws {
+        var current = ""
+        for part in path.split(separator: "/") {
+            current = RemotePath.join(current, String(part))
+            do { try await createFolder(current) } catch CloudError.alreadyExists {}
+        }
+    }
+
+    public func delete(_ path: String, ifMatches etag: String? = nil) async throws {
+        var headers: [String: String] = [:]
+        if let etag, !etag.isEmpty { headers["If-Match"] = "\"\(etag)\"" }
+        try await send(request("DELETE", fileURL(path), headers: headers))
+    }
+
+    public func move(_ path: String, to destination: String) async throws {
+        do {
+            try await send(request("MOVE", fileURL(path), headers: [
+                "Destination": fileURL(destination).absoluteString, "Overwrite": "F",
+            ]))
+        } catch CloudError.changedOnServer { throw CloudError.alreadyExists }
+    }
+
+    public func setFavorite(_ path: String, _ value: Bool) async throws {
+        try await send(request("PROPPATCH", fileURL(path), body: """
+        <?xml version="1.0"?><d:propertyupdate \(Self.namespaces)><d:set><d:prop>\
+        <oc:favorite>\(value ? 1 : 0)</oc:favorite></d:prop></d:set></d:propertyupdate>
+        """))
+    }
+
+    // MARK: Передача файлов
+
+    /// Скачивает во временный файл и переносит его в `destination`, заменяя прежний. Возвращает etag скачанной версии.
+    @discardableResult
+    public func download(_ path: String, to destination: URL, progress: ProgressHandler? = nil) async throws -> String {
+        let (temporary, response) = try await transport.download(request("GET", fileURL(path)), progress: progress)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        try check(response)
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
+        try FileManager.default.moveItem(at: temporary, to: destination)
+        return Self.etag(response)
+    }
+
+    public func upload(_ file: URL, to path: String, modified: Date? = nil, overwrite: Overwrite = .always,
+                       progress: ProgressHandler? = nil) async throws -> UploadResult {
+        let size = (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value ?? 0
+        var headers = ["Content-Type": "application/octet-stream"]
+        if let modified { headers["X-OC-MTime"] = String(Int64(modified.timeIntervalSince1970)) }
+        if size > chunkSize * 2 {
+            return try await uploadInChunks(file, size: size, to: path, headers: headers, overwrite: overwrite, progress: progress)
+        }
+        switch overwrite {
+        case .always: break
+        case .never: headers["If-None-Match"] = "*"
+        case .ifMatches(let etag): headers["If-Match"] = "\"\(etag)\""
+        }
+        let (_, response) = try await transport.upload(request("PUT", fileURL(path), headers: headers), file: file, progress: progress)
+        try check(response)
+        return Self.result(response)
+    }
+
+    /// Загрузка частями, вторая версия протокола: папка в uploads, пронумерованные части, сборка через MOVE.
+    private func uploadInChunks(_ file: URL, size: Int64, to path: String, headers: [String: String], overwrite: Overwrite,
+                                progress: ProgressHandler?) async throws -> UploadResult {
+        let chunk = max(chunkSize, size / 9_000 + 1) // частей не больше 10 000
+        let session = "remote.php/dav/uploads/\(RemotePath.encode(component: account.userID))/tuchka-\(UUID().uuidString.lowercased())"
+        let common = ["Destination": fileURL(path).absoluteString, "OC-Total-Length": String(size)]
+        try await verify(path, overwrite)
+        try await send(request("MKCOL", url(session), headers: common))
+        do {
+            let handle = try FileHandle(forReadingFrom: file)
+            defer { try? handle.close() }
+            let part = FileManager.default.temporaryDirectory.appending(path: "chunk-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: part) }
+            var offset: Int64 = 0
+            var number = 1
+            while offset < size {
+                try Task.checkCancellation()
+                guard let data = try handle.read(upToCount: Int(min(chunk, size - offset))), !data.isEmpty else {
+                    throw CloudError.badResponse // файл укоротили во время отправки
+                }
+                try data.write(to: part)
+                let start = Double(offset) / Double(size), share = Double(data.count) / Double(size)
+                try await putChunk(part, to: url(session + "/" + String(format: "%05d", number)), headers: common) { fraction in
+                    progress?(start + share * fraction)
+                }
+                offset += Int64(data.count)
+                number += 1
+                progress?(Double(offset) / Double(size))
+            }
+            try await verify(path, overwrite)
+            var finish = request("MOVE", url(session + "/.file"), headers: headers.merging(common) { $1 })
+            finish.timeoutInterval = 600 // большой файл сервер собирает долго
+            let (_, response) = try await transport.data(finish)
+            try check(response)
+            return Self.result(response)
+        } catch {
+            // Убираем за собой и при отмене, поэтому отдельная задача.
+            let cleanup = request("DELETE", url(session))
+            Task { [transport] in _ = try? await transport.data(cleanup) }
+            throw error
+        }
+    }
+
+    private func putChunk(_ part: URL, to url: URL, headers: [String: String], progress: @escaping ProgressHandler) async throws {
+        var attempt = 0
+        while true {
+            do {
+                let (_, response) = try await transport.upload(request("PUT", url, headers: headers), file: part, progress: progress)
+                return try check(response)
+            } catch let error as URLError where attempt < 3 && error.code != .cancelled {
+                attempt += 1
+                try await Task.sleep(for: .seconds(1 << attempt))
+            }
+        }
+    }
+
+    /// Сборку частей сервер не умеет делать «при условии», поэтому версию проверяем сами прямо перед ней.
+    private func verify(_ path: String, _ overwrite: Overwrite) async throws {
+        guard overwrite != .always else { return }
+        let current: RemoteItem?
+        do { current = try await item(at: path) } catch CloudError.notFound { current = nil }
+        switch overwrite {
+        case .always: break
+        case .never: if current != nil { throw CloudError.changedOnServer }
+        case .ifMatches(let etag): if current?.etag != etag { throw CloudError.changedOnServer }
+        }
+    }
+
+    private static func etag(_ response: HTTPURLResponse) -> String {
+        ETag.normalize(response.value(forHTTPHeaderField: "OC-ETag") ?? response.value(forHTTPHeaderField: "ETag"))
+    }
+
+    private static func result(_ response: HTTPURLResponse) -> UploadResult {
+        UploadResult(etag: etag(response), fileID: response.value(forHTTPHeaderField: "OC-FileId") ?? "")
+    }
+
+    // MARK: OCS и миниатюры
+
+    private struct OCS<T: Decodable>: Decodable {
+        struct Body: Decodable { let data: T }
+        let ocs: Body
+    }
+
+    private func ocs<T: Decodable>(_ type: T.Type, _ method: String, _ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let data = try await send(request(method, url("ocs/v2.php/" + path, query: query + [URLQueryItem(name: "format", value: "json")]),
+                                          headers: ["Accept": "application/json"]))
+        do { return try JSONDecoder().decode(OCS<T>.self, from: data).ocs.data } catch { throw CloudError.badResponse }
+    }
+
+    public func userInfo() async throws -> UserInfo {
+        struct Reply: Decodable {
+            struct Quota: Decodable { let used: Double?; let total: Double? }
+            let id: String
+            let displayname: String?
+            let quota: Quota?
+        }
+        let reply = try await ocs(Reply.self, "GET", "cloud/user")
+        let total = reply.quota?.total ?? 0
+        return UserInfo(id: reply.id, displayName: reply.displayname ?? reply.id,
+                        used: Int64(reply.quota?.used ?? 0), total: total > 0 ? Int64(total) : nil)
+    }
+
+    /// Создаёт публичную ссылку на файл или папку (только просмотр).
+    public func createPublicLink(_ path: String) async throws -> URL {
+        struct Reply: Decodable { let url: URL }
+        return try await ocs(Reply.self, "POST", "apps/files_sharing/api/v1/shares", query: [
+            URLQueryItem(name: "path", value: "/" + path), URLQueryItem(name: "shareType", value: "3"),
+        ]).url
+    }
+
+    /// Отзывает пароль приложения при выходе.
+    public func revokeAppPassword() async throws {
+        try await send(request("DELETE", url("ocs/v2.php/core/apppassword")))
+    }
+
+    public func preview(fileID: String, size: Int) async throws -> Data {
+        try await send(request("GET", url("index.php/core/preview", query: [
+            URLQueryItem(name: "fileId", value: fileID), URLQueryItem(name: "x", value: String(size)),
+            URLQueryItem(name: "y", value: String(size)), URLQueryItem(name: "a", value: "1"),
+            URLQueryItem(name: "forceIcon", value: "0"),
+        ])))
+    }
+}
