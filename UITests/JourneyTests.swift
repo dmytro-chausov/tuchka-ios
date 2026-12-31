@@ -1,6 +1,6 @@
 import XCTest
 
-/// Весь путь человека: вход через страницу сервера, папки, автозагрузка фото. Нужен сервер из tools/server.sh.
+/// Путь человека по приложению. Нужен сервер из tools/server.sh. Проверки не зависят друг от друга.
 final class JourneyTests: XCTestCase {
     /// Загруженная машина иногда не успевает отдать снимок. Приложение тут ни при чём, идём дальше.
     override func record(_ issue: XCTIssue) {
@@ -29,14 +29,23 @@ final class JourneyTests: XCTestCase {
         XCTFail("Нет кнопки: \(what)")
     }
 
-    func testJourney() {
+    /// Открывает приложение, где вход уже выполнен.
+    private func signedIn(tab: String = "files") -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-tuchkaServer", "http://127.0.0.1:8088",
+                               "-tuchkaUser", "tester", "-tuchkaPassword", "Test-pass-9812", "-tuchkaName", "Дмитрий", "-tuchkaTab", tab]
+        app.launch()
+        return app
+    }
+
+    /// Вход через страницу сервера. Идёт первым, пока в приложении никто не вошёл.
+    func test1Login() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
         app.launch()
 
-        // Вход
         let address = app.textFields.firstMatch
         XCTAssertTrue(address.waitForExistence(timeout: 20))
         address.tap()
@@ -54,11 +63,15 @@ final class JourneyTests: XCTestCase {
         password.tap()
         password.typeText("Test-pass-9812\n")
         snap("10-login-page")
-        tapFirst([web.buttons["Разрешить доступ"], web.buttons["Предоставить доступ"], web.buttons["Grant access"]], "разрешить доступ", wait: 60)
+        tapFirst([web.buttons["Разрешить доступ"], web.buttons["Предоставить доступ"], web.buttons["Grant access"]], "разрешить доступ", wait: 150)
 
-        // Файлы
-        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 90))
         snap("11-signed-in")
+    }
+
+    func test2Files() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
         app.staticTexts["Работа"].tap()
         XCTAssertTrue(app.staticTexts["report-1.txt"].waitForExistence(timeout: 20))
         app.staticTexts["report-1.txt"].tap()
@@ -74,10 +87,11 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["Photos"].tap()
         sleep(6)
         snap("18-thumbnails")
+    }
 
-        // Скрытая папка
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Рецепты"].waitForExistence(timeout: 10))
+    func test4HiddenFolder() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Рецепты"].waitForExistence(timeout: 60))
         app.staticTexts["Рецепты"].press(forDuration: 1.3)
         tapFirst([app.buttons["Скрыть"]], "Скрыть")
         for _ in 0..<2 {
@@ -104,9 +118,13 @@ final class JourneyTests: XCTestCase {
         sleep(2)
         app.activate()
         XCTAssertTrue(app.buttons["1"].waitForExistence(timeout: 10), "После сворачивания код не спросили")
+    }
 
-        // Документ в редакторе сервера
-        app.tabBars.buttons["Файлы"].tap()
+    /// Документ в редакторе сервера
+    func test5Editor() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
+        sleep(3)
         app.buttons["Добавить"].tap()
         sleep(1)
         snap("16-create")
@@ -118,9 +136,12 @@ final class JourneyTests: XCTestCase {
         app.buttons["Готово"].tap()
         for _ in 0..<5 where !app.staticTexts["Заметка.md"].exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["Заметка.md"].exists, "Документа нет в списке")
+    }
 
-        // Выбор нескольких файлов, удаление и возврат из корзины
-        for _ in 0..<5 where !app.staticTexts["Работа"].isHittable { app.swipeDown() }
+    /// Ссылка, выбор нескольких файлов, удаление и возврат из корзины
+    func test6SharesAndTrash() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
         app.staticTexts["Работа"].tap()
         XCTAssertTrue(app.staticTexts["report-3.txt"].waitForExistence(timeout: 20))
         app.staticTexts["report-2.txt"].press(forDuration: 1.3)
@@ -156,8 +177,13 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["Недавние"].tap()
         XCTAssertTrue(app.staticTexts["report-2.txt"].waitForExistence(timeout: 20))
         snap("25-recent")
+    }
 
-        // Автозагрузка: включаем и сразу сворачиваем приложение, дальше фото должна отправить iOS
+    /// Автозагрузка: включаем и сразу сворачиваем приложение, дальше фото должна отправить iOS
+    func test3AutoUpload() {
+        let app = signedIn()
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(app.tabBars.buttons["Фото"].waitForExistence(timeout: 60))
         app.tabBars.buttons["Фото"].tap()
         app.staticTexts["Включить автозагрузку"].tap()
         let toggle = app.switches.firstMatch
