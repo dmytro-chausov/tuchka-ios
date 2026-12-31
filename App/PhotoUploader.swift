@@ -72,12 +72,12 @@ final class PhotoUploader: NSObject {
             guard !Task.isCancelled, task == nil else { return }
             do {
                 let folder = try await prepareFolder(for: asset, &folders)
-                var files: [(url: URL, name: String)] = []
-                for (resource, name) in files(of: asset) { files.append((try await export(resource), name)) }
-                guard !Task.isCancelled, !files.isEmpty else { return files.forEach { try? FileManager.default.removeItem(at: $0.url) } }
-                state.handedOver = (state.handedOver ?? [:]).merging([asset.localIdentifier: files.count]) { $1 }
+                var ready: [(url: URL, name: String)] = []
+                for (resource, name) in files(of: asset) { ready.append((try await export(resource), name)) }
+                guard !Task.isCancelled, !ready.isEmpty else { return ready.forEach { try? FileManager.default.removeItem(at: $0.url) } }
+                state.handedOver = (state.handedOver ?? [:]).merging([asset.localIdentifier: ready.count]) { $1 }
                 save()
-                for file in files {
+                for file in ready {
                     let request = client.backgroundUploadRequest(to: "\(folder)/\(file.name)", modified: asset.creationDate)
                     BackgroundUploads.shared.send(request, file: file.url, asset: asset.localIdentifier, wifiOnly: AppSettings.shared.wifiOnly)
                 }
