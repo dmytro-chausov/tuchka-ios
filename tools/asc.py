@@ -108,12 +108,19 @@ if __name__ == "__main__":
                 on = [c["attributes"]["capabilityType"] for c in call("bundleIds/%s/bundleIdCapabilities" % x["id"])["data"]]
                 print("%s: App Groups %s" % (x["attributes"]["identifier"], "on" if "APP_GROUPS" in on else "off"))
         # What Apple would really allow: a profile lists the groups that were chosen, the checkbox does not.
-        for p in call("profiles?limit=200&include=bundleId&fields[bundleIds]=identifier")["data"]:
-            text = base64.b64decode(p["attributes"].get("profileContent") or "")
-            if b"nextcloudsync" in text:
-                own = re.search(rb"<key>application-identifier</key>\s*<string>[^.<]*\.([^<]*)</string>", text)
-                print("Profile %s %s %s, groups: %s" % (own[1].decode() if own else "?", p["attributes"]["profileState"], p["attributes"]["createdDate"],
-                      sorted({g.decode() for g in re.findall(rb"<string>(group\.[^<]*)</string>", text)})))
+        # A profile made for this look is removed at once.
+        certs = [c for c in call("certificates?limit=200")["data"] if "DISTRIBUTION" in c["attributes"]["certificateType"]]
+        print("Distribution certificates: %s" % sorted(c["attributes"]["certificateType"] for c in certs))
+        for x in call("bundleIds?limit=200")["data"] if certs else []:
+            name = x["attributes"]["identifier"]
+            if name not in (bundle, bundle + ".files"):
+                continue
+            made = call("profiles", {"data": {"type": "profiles", "attributes": {"name": "look " + name, "profileType": "IOS_APP_STORE"},
+                "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": x["id"]}},
+                                  "certificates": {"data": [{"type": "certificates", "id": certs[0]["id"]}]}}}})["data"]
+            text = base64.b64decode(made["attributes"].get("profileContent") or "")
+            call("profiles/" + made["id"], method="DELETE")
+            print("%s may use the groups: %s" % (name, sorted({g.decode() for g in re.findall(rb"<string>(group\.[^<]*)</string>", text)})))
         # The first identifier of this app, before it was renamed.
         q = urllib.parse.urlencode({"filter[identifier]": "app.tuchka.ios"})
         for old in [x for x in call("bundleIds?" + q)["data"] if x["attributes"]["identifier"] == "app.tuchka.ios"]:
