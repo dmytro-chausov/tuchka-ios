@@ -39,6 +39,7 @@ final class AppSettings {
     /// Все аккаунты, в которые выполнен вход; `account` — открытый сейчас.
     var accounts: [Account] { didSet { save(accounts, "accounts") } }
     var account: Account? { didSet { save(account, "account") } }
+    var readsPhotoText: Bool { didSet { store.set(readsPhotoText, forKey: "photoText") } }
     /// Папки вкладки «Фото» для каждого аккаунта; нет — всё облако.
     var photoFolders: [String: [String]] { didSet { save(photoFolders, "photoFolders") } }
     var storage: Storage? { didSet { save(storage, "storage") } }
@@ -58,6 +59,7 @@ final class AppSettings {
         savesToCameraRoll = store.bool(forKey: "cameraRoll")
         lockEnabled = store.bool(forKey: "lock")
         notifies = store.bool(forKey: "notifies")
+        readsPhotoText = store.bool(forKey: "photoText")
         let current: Account? = read("account")
         account = current
         // В первых сборках аккаунт был один.

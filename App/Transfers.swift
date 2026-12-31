@@ -113,6 +113,7 @@ final class FileOpener {
     private(set) var loadingName: String?
     private(set) var progress = 0.0
     @ObservationIgnored var failed: (Error) -> Void = { _ in }
+    @ObservationIgnored var willPlay: () -> Void = {}
     @ObservationIgnored private var task: Task<Void, Never>?
     private let client: CloudClient
     private let offline: OfflineStore
@@ -139,6 +140,7 @@ final class FileOpener {
     }
 
     func open(_ item: RemoteItem) {
+        if MPVEngine.plays(item) || player.canStream(item) { willPlay() }
         if MPVEngine.plays(item) { return film = Film(item: item, file: ready(item)) }
         if ready(item) == nil, player.canStream(item) { stream(item) } else { load([item]) { [weak self] in self?.show($0[0]) } }
     }

@@ -96,8 +96,10 @@ struct RootView: View {
 /// Просмотр файла, окно «Поделиться» и ход скачивания: одни на все вкладки.
 private struct SessionPresentations: ViewModifier {
     @Bindable var session: Session
+    @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
+        @Bindable var app = app
         @Bindable var opener = session.opener
         @Bindable var hidden = session.hidden
         @Bindable var documents = session.documents
@@ -106,6 +108,12 @@ private struct SessionPresentations: ViewModifier {
             .sheet(item: $opener.share) { ShareSheet(items: $0.urls).presentationDetents([.medium, .large]) }
             .sheet(item: $session.details) { DetailsView(item: $0.item, page: $0.page) }
             .sheet(item: $hidden.pending) { _ in PINSetup() }
+            .fullScreenCover(item: $app.scanFolder) { folder in
+                ScannerOrNote { file in
+                    app.scanFolder = nil
+                    if let file { session.uploads.add(captured: file, to: folder.path) }
+                }
+            }
             .fullScreenCover(item: $opener.film) { FilmView(film: $0) }
             .fullScreenCover(item: $documents.current, onDismiss: session.touch) { EditorView(document: $0) }
             .overlay {
@@ -123,5 +131,19 @@ private struct SessionPresentations: ViewModifier {
                 }
             }
             .animation(.easeOut(duration: 0.2), value: opener.loadingName)
+    }
+}
+
+/// Сканер по команде Siri.
+private struct ScannerOrNote: View {
+    let done: (URL?) -> Void
+
+    var body: some View {
+        if ScannerView.isAvailable { ScannerView(done: done).ignoresSafeArea() }
+        else {
+            ContentUnavailableView {
+                Label("Сканер недоступен", systemImage: "doc.viewfinder")
+            } description: { Text("На этом устройстве нет подходящей камеры.") } actions: { Button("Закрыть") { done(nil) } }
+        }
     }
 }

@@ -55,6 +55,7 @@ struct SettingsTab: View {
                     ForEach([CollectionView.Kind.recent, .favorites, .sharedWithMe, .sharedByMe], id: \.self) { kind in
                         NavigationLink(value: FilesRoute.collection(kind)) { Label(kind.title, systemImage: kind.symbol) }
                     }
+                    NavigationLink(value: FilesRoute.music) { Label("Музыка", systemImage: "music.note") }
                     NavigationLink(value: FilesRoute.offline) { Label("Без интернета", systemImage: "arrow.down.circle") }
                     NavigationLink(value: FilesRoute.space) { Label("Что занимает место", systemImage: "internaldrive") }
                     NavigationLink { PhoneCleanerView() } label: { Label("Освободить iPhone", systemImage: "iphone") }
@@ -86,6 +87,8 @@ struct SettingsTab: View {
                     NavigationLink { PhotoUploadSettings() } label: {
                         LabeledContent("Автозагрузка фото", value: uploader.isEnabled ? "Включена" : "Выключена")
                     }
+                    NavigationLink { ContactsBackupView() } label: { LabeledContent("Копия контактов", value: session.contacts.isEnabled ? "Включена" : "Выключена") }
+                    NavigationLink { PhotoTextSettings() } label: { LabeledContent("Текст на снимках", value: settings.readsPhotoText ? "Включён" : "Выключен") }
                     Toggle("Только по Wi‑Fi", isOn: $settings.wifiOnly)
                 }
                 Section {

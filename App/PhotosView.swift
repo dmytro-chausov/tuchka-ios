@@ -7,6 +7,7 @@ struct PhotosTab: View {
     @Environment(AppSettings.self) private var settings
     @State private var items: [RemoteItem] = []
     @State private var feed: MediaFeed?
+    @State private var past: [RemoteItem] = []
     @State private var choosingFolders = false
     @State private var complete = false
     @State private var busy = false
@@ -66,6 +67,7 @@ struct PhotosTab: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     Button { settingsOpen = true } label: { UploadStatusRow() }
                         .buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 18)
+                    OnThisDay(items: session.hidden.visible(past))
                     ForEach(months) { month in
                         Text(month.id.formatted(.dateTime.month(.wide).year()).capitalizedFirst)
                             .font(.title3.bold()).padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 10)
@@ -121,6 +123,9 @@ struct PhotosTab: View {
             items = page
             complete = page.count < 200
             problem = nil
+            var found: [RemoteItem] = []
+            for folder in MediaFeed.outermost(asked) { found += (try? await session.client.onThisDay(in: folder)) ?? [] }
+            if asked == folders { past = found.sorted { $0.modified > $1.modified } }
         } catch {
             if !error.isCancellation { problem = error.russian }
         }
@@ -135,6 +140,36 @@ struct PhotosTab: View {
         let new = page.filter { !known.contains($0.id) }
         items += new
         complete = page.count < 200
+    }
+}
+
+/// Снимки этого же числа в прошлые годы.
+private struct OnThisDay: View {
+    @Environment(Session.self) private var session
+    let items: [RemoteItem]
+
+    var body: some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("В этот день").font(.title3.bold()).padding(.horizontal, 20)
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 8) {
+                        ForEach(items) { item in
+                            Button { session.opener.open(item) } label: {
+                                PhotoCell(item: item).frame(width: 130, height: 130).clipShape(.rect(cornerRadius: 14))
+                                    .overlay(alignment: .bottomLeading) {
+                                        Text(item.modified.formatted(.dateTime.year())).font(.footnote.bold()).foregroundStyle(.white).shadow(radius: 3).padding(8)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .scrollIndicators(.hidden).frame(height: 130)
+            }
+            .padding(.bottom, 14)
+        }
     }
 }
 

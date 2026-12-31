@@ -7,6 +7,13 @@ import UIKit
 final class AppModel {
     private(set) var session: Session?
     var message: String?
+    /// Команда Siri просит открыть сканер для этой папки.
+    var scanFolder: ScanFolder?
+
+    struct ScanFolder: Identifiable { let path: String; var id: String { path } }
+
+    /// Для команд Siri: они приходят мимо экранов.
+    private(set) static weak var current: AppModel?
 
     static let userAgent = "Nextcloud Sync iOS (\(UIDevice.current.model))"
 
@@ -15,6 +22,7 @@ final class AppModel {
         DemoLogin.apply()
         #endif
         restore()
+        Self.current = self
     }
 
     /// Сразу после перезагрузки телефона связка ключей ещё закрыта, поэтому вход восстанавливаем и при открытии.
@@ -106,7 +114,7 @@ final class AppModel {
             session.runAutomatic()
             await session.waitUntilIdle()
         } onCancel: {
-            Task { @MainActor in session.stop() }
+            Task { @MainActor in session.stopTransfers() }
         }
     }
 
@@ -130,6 +138,9 @@ final class Session {
     let documents: Documents
     let offline: OfflineStore
     let notices: Notices
+    let music: MusicPlayer
+    let photoText: PhotoText
+    let contacts: ContactsBackup
     /// Открытое окно «Доступ, версии, комментарии».
     var details: Details?
 
@@ -156,6 +167,11 @@ final class Session {
         hidden = HiddenFolders(account: account.id, folder: folder)
         documents = Documents(client: client)
         notices = Notices(client: client)
+        music = MusicPlayer(client: client, offline: offline)
+        photoText = PhotoText(client: client, folder: folder)
+        contacts = ContactsBackup(client: client, folder: folder)
+        music.failed = { [weak app] in app?.show($0) }
+        opener.willPlay = { [weak self] in self?.music.pause() }
         uploads.finished = { [weak self] in self?.touch() }
         uploads.failed = { [weak app] in app?.show($0) }
         documents.failed = { [weak app] in app?.show($0) }
@@ -190,14 +206,25 @@ final class Session {
         photos.start()
         sync.startAutomatic()
         offline.refresh(automatic: true)
+        photoText.start(automatic: true)
+        contacts.startAutomatic()
+        SiriCommands.updateAppShortcutParameters()
     }
 
-    func stop() {
+    /// Всё, кроме музыки и видео: их слушают и при свёрнутом приложении.
+    func stopTransfers() {
         photos.stop()
         sync.stop()
         uploads.stop()
         offline.stop()
+        photoText.stop()
+        contacts.stop()
         opener.cancel()
+    }
+
+    func stop() {
+        stopTransfers()
+        music.stop()
         opener.player.close()
     }
 

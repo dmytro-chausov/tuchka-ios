@@ -11,6 +11,7 @@ enum FilesRoute: Hashable {
     case feed
     case journal
     case space
+    case music
     /// Скрытая папка, открытая после пин-кода.
     case hidden(String)
 }
@@ -51,6 +52,7 @@ struct FilesDestination: View {
         case .offline: OfflineView(push: push)
         case .trash: TrashView()
         case .space: SpaceView(push: push)
+        case .music: MusicView()
         case .feed: FeedView()
         case .journal: JournalView()
         case .hidden: EmptyView()
@@ -544,6 +546,7 @@ struct SearchView: View {
     let push: (FilesRoute) -> Void
     @State private var text = ""
     @State private var results: [RemoteItem] = []
+    @State private var onPictures: [RemoteItem] = []
     @State private var busy = true
     @State private var problem: String?
     @State private var active = true
@@ -557,10 +560,13 @@ struct SearchView: View {
                 Text("Избранное").font(.title3.bold()).listRowSeparator(.hidden)
             }
             ForEach(results) { ItemRow(item: $0, push: push, showsPlace: true) }
+            if !onPictures.isEmpty {
+                Section("Текст на снимках") { ForEach(onPictures) { ItemRow(item: $0, push: push, showsPlace: true) } }
+            }
         }
         .listStyle(.plain)
         .overlay {
-            if results.isEmpty {
+            if results.isEmpty, onPictures.isEmpty {
                 if busy { ProgressView() }
                 else if let problem { ContentUnavailableView("Не получилось", systemImage: "wifi.exclamationmark", description: Text(problem)) }
                 else if query.isEmpty { ContentUnavailableView("Введите имя файла", systemImage: "magnifyingglass", description: Text("Здесь же будет избранное.")) }
@@ -572,6 +578,7 @@ struct SearchView: View {
         .searchable(text: $text, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always), prompt: "Имя файла или папки")
         .task(id: Request(text: query, revision: session.revision)) {
             busy = true
+            onPictures = session.hidden.visible(session.photoText.search(query))
             do {
                 if query.isEmpty {
                     results = session.hidden.visible(try await session.client.favorites())

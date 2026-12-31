@@ -35,6 +35,7 @@ targets:
         NSPhotoLibraryAddUsageDescription: "Снимки, сделанные в приложении, сохраняются и в «Фото»."
         NSCameraUsageDescription: "Камера нужна, чтобы снять фото, видео или отсканировать документ на ваш сервер."
         NSMicrophoneUsageDescription: "Микрофон нужен для диктофона и видео со звуком."
+        NSContactsUsageDescription: "Если вы включите копию контактов, приложение сохранит их на вашем сервере."
         NSFaceIDUsageDescription: "Face ID закрывает ваши файлы от чужих глаз."
         NSLocalNetworkUsageDescription: "Приложение подключается к вашему серверу, он может стоять в домашней сети."
         # Домашний сервер может работать без https; приложение предупреждает об этом при входе
