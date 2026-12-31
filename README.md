@@ -12,7 +12,7 @@
 ## Как установить
 
 1. Поставьте на iPhone [AltStore](https://altstore.io).
-2. Откройте на телефоне [последнюю сборку](https://github.com/dmytro-chausov/nextcloud-sync-ios/releases) и скачайте файл `.ipa`.
+2. Откройте на телефоне [последнюю сборку](https://github.com/dmytro-chausov/tuchka-ios/releases) и скачайте файл `.ipa`.
 3. В AltStore на вкладке My Apps нажмите «+» и выберите этот файл.
 
 С бесплатным Apple ID приложение нужно обновлять в AltStore раз в 7 дней.
