@@ -12,6 +12,10 @@ final class JourneyTests: XCTestCase {
     private func tapFirst(_ queries: [XCUIElement], _ what: String, wait: TimeInterval = 30) {
         let end = Date(timeIntervalSinceNow: wait)
         while Date() < end {
+            // Системное «Сохранить пароль?» закрывает страницу
+            for screen in [XCUIApplication(), XCUIApplication(bundleIdentifier: "com.apple.springboard")] where screen.buttons["Not Now"].exists {
+                screen.buttons["Not Now"].tap()
+            }
             if let found = queries.first(where: { $0.exists && $0.isHittable }) { return found.tap() }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
         }
