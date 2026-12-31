@@ -29,6 +29,13 @@ cat > "$work/rights.plist" <<X
 </dict></plist>
 X
 for f in "$app"/Frameworks/*.framework; do if [ -e "$f" ]; then codesign -f -s - "$f" 2>/dev/null; fi; done
+# The extensions share the Keychain group of the app: this is how they learn the sign-in.
+for x in "$app"/PlugIns/*.appex; do
+  id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$x/Info.plist")
+  sed "s|<string>$team.$BUNDLE</string>|<string>$team.$id</string>|" "$work/rights.plist" > "$work/x.plist"
+  /usr/libexec/PlistBuddy -c "Set :keychain-access-groups:0 $team.$BUNDLE" "$work/x.plist"
+  codesign -f -s - --entitlements "$work/x.plist" "$x" 2>/dev/null
+done
 codesign -f -s - --entitlements "$work/rights.plist" "$app" 2>/dev/null
 
 run() { # destination
@@ -59,6 +66,10 @@ codesign --verify --deep --strict "$work/look/Payload/Tuchka.app" 2>/dev/null ||
 codesign -d --entitlements - --xml "$work/look/Payload/Tuchka.app" > "$work/got.plist" 2>/dev/null
 got=$(/usr/libexec/PlistBuddy -c "Print :application-identifier" "$work/got.plist" 2>/dev/null || true)
 [ "$got" = "$team.$BUNDLE" ] || { echo "::error::The signed app has no identifier of its own"; exit 1; }
+for x in "$work"/look/Payload/Tuchka.app/PlugIns/*.appex; do
+  codesign -d --entitlements - --xml "$x" > "$work/got.plist" 2>/dev/null
+  /usr/libexec/PlistBuddy -c "Print :keychain-access-groups" "$work/got.plist" 2>/dev/null | grep -q "$team.$BUNDLE\$" || { echo "::error::$(basename "$x") cannot read the sign-in"; exit 1; }
+done
 echo "Signed."
 run upload
 echo "Sent to App Store Connect. Apple processes it for some minutes, then it is in TestFlight."

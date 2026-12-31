@@ -92,6 +92,12 @@ if __name__ == "__main__":
     if not mine:
         mine = [call("bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": bundle, "name": "Nextcloud Sync", "platform": "IOS"}}})["data"]]
         print("The identifier was registered.")
+    for part, name in (("share", "Share"), ("widgets", "Widgets"), ("files", "Files")):
+        full = bundle + "." + part
+        q = urllib.parse.urlencode({"filter[identifier]": full, "limit": 200})
+        if not [x for x in call("bundleIds?" + q)["data"] if x["attributes"]["identifier"] == full]:
+            call("bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": full, "name": "Nextcloud Sync " + name, "platform": "IOS"}}})
+            print("Registered: " + part)
     seed = mine[0]["attributes"].get("seedId")
     if seed and seed != secret("APPLE_TEAM_ID"):
         sys.exit("::error::APPLE_TEAM_ID is not the team of this key")

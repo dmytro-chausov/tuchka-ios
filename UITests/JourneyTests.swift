@@ -293,6 +293,44 @@ final class JourneyTests: XCTestCase {
         XCTAssertFalse(app.buttons["Найти копии"].exists, "Поиск копий не закончился")
     }
 
+    /// Сервер виден в приложении «Файлы»
+    func test13PhoneFiles() {
+        let app = signedIn(tab: "me")
+        let toggle = app.switches["Показывать в «Файлах» iPhone"]
+        for _ in 0..<8 where !(toggle.exists && toggle.isHittable) { app.swipeUp() }
+        toggle.switches.firstMatch.tap()
+        sleep(6)
+        snap("80-switch")
+        let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+        files.launch()
+        sleep(5)
+        snap("81-files")
+        if files.tabBars.buttons.count > 0 { files.tabBars.buttons.element(boundBy: files.tabBars.buttons.count - 1).tap() }
+        sleep(3)
+        snap("82-files-places")
+        let place = files.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Nextcloud' OR label CONTAINS 'Мои файлы'")).firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 10), "Сервера нет в «Файлах»")
+        place.tap()
+        sleep(10)
+        snap("83-files-server")
+        XCTAssertTrue(files.staticTexts["Работа"].waitForExistence(timeout: 20), "Папки сервера не видны")
+    }
+
+    /// Музыка и новые страницы «Аккаунта» открываются
+    func test14NewPages() {
+        let app = signedIn(tab: "me")
+        for (index, name) in ["Музыка", "Освободить iPhone", "Копия контактов", "Текст на снимках"].enumerated() {
+            let row = app.staticTexts[name]
+            for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp() }
+            row.tap()
+            sleep(4)
+            snap("9\(index)-page")
+            app.navigationBars.buttons.firstMatch.tap()
+            sleep(1)
+            for _ in 0..<4 { app.swipeDown() }
+        }
+    }
+
     /// Карта со многими снимками и испорченными координатами
     func test10Map() {
         let app = signedIn()

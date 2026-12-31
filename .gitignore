@@ -1,4 +1,5 @@
 .build/
 *.xcodeproj/
-App/Info.plist
+Info.plist
+Rights.entitlements
 .DS_Store

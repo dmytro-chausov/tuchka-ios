@@ -16,7 +16,7 @@ struct TuchkaApp: App {
                 .environment(settings)
                 .tint(settings.accent.tint)
                 .preferredColorScheme(settings.appearance.scheme)
-                .onOpenURL { _ in }
+                .onOpenURL { url in if url.host() == "scan", app.session != nil { app.scanFolder = .init(path: "") } }
         }
         .onChange(of: phase, initial: true) { _, new in
             LockScreen.shared.phaseChanged(new)

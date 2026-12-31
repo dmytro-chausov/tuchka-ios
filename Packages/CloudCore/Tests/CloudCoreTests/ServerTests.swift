@@ -364,6 +364,9 @@ struct ServerTests {
         try await put("рядом.jpg", calendar.date(byAdding: .day, value: 2, to: calendar.date(byAdding: .year, value: -2, to: today)!)!)
         try await put("песня.mp3", today)
         #expect(try await client.onThisDay(in: root).map(\.name) == ["два года.jpg", "пять лет.mov"])
+        let song = try await client.item(at: root + "/песня.mp3")
+        #expect(try await client.item(withID: song.fileID).path == song.path)
+        await #expect(throws: CloudError.notFound) { try await client.item(withID: "999999999") }
         #expect(try await client.music(page: 3).contains { $0.path == root + "/песня.mp3" })
         try await client.delete(root)
 

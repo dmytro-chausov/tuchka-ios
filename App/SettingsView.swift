@@ -93,6 +93,7 @@ struct SettingsTab: View {
                 }
                 Section {
                     Toggle("Снимки камеры сохранять в «Фото»", isOn: $settings.savesToCameraRoll)
+                    PhoneFilesToggle()
                     Toggle("Уведомления сервера", isOn: Binding(get: { settings.notifies }, set: setNotifies))
                     Toggle("Закрывать на Face ID", isOn: Binding(get: { settings.lockEnabled }, set: setLock))
                     Button { Cache.clear(); cacheSize = 0 } label: {

@@ -1,6 +1,7 @@
 import CloudCore
 import SwiftUI
 import UIKit
+import WidgetKit
 
 /// Кто вошёл и что делать, когда приложение открыли или свернули.
 @MainActor @Observable
@@ -43,6 +44,8 @@ final class AppModel {
         session?.hidden.lock()
         AppSettings.shared.account = account
         AppSettings.shared.storage = nil
+        // В «Файлах» остаётся прежний аккаунт, поэтому их надо включить заново.
+        Task { await PhoneFiles.turnOff() }
         session = Session(account: account, password: password, app: self)
         session?.runAutomatic()
     }
@@ -68,6 +71,9 @@ final class AppModel {
         AppSettings.shared.accounts.removeAll { $0.id == session.account.id }
         AppSettings.shared.storage = nil
         Keychain.remove(session.account.id)
+        SharedLogin.write(nil)
+        WidgetCenter.shared.reloadAllTimelines()
+        await PhoneFiles.turnOff()
         session.hidden.forgetPIN()
         Cache.clear()
         if let next = AppSettings.shared.accounts.first { switchTo(next) }
@@ -84,6 +90,7 @@ final class AppModel {
 
     /// iOS даёт около полуминуты, чтобы закончить начатое.
     func wentToBackground() {
+        session?.tellExtensions()
         if let session, session.hidden.isOpen {
             session.hidden.lock()
             session.opener.preview = nil
@@ -188,7 +195,10 @@ final class Session {
 
     var isBusy: Bool { photos.isRunning || sync.isRunning || uploads.isRunning || offline.isRunning }
 
-    func touch() { revision += 1 }
+    func touch() {
+        revision += 1
+        PhoneFiles.refresh()
+    }
 
     func refreshStorage() async {
         guard let info = try? await client.userInfo() else { return }
@@ -202,7 +212,14 @@ final class Session {
         }
     }
 
+    /// Вход для «Поделиться», виджетов и «Файлов».
+    func tellExtensions() {
+        SharedLogin.write(.init(account: account, accent: AppSettings.shared.accent.rawValue, hidden: hidden.folders.map(\.path)))
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     func runAutomatic() {
+        tellExtensions()
         Task { await documents.load() }
         Task { await notices.load() }
         photos.start()
