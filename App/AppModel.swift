@@ -34,6 +34,7 @@ final class AppModel {
     func signOut() async {
         guard let session else { return }
         session.stop()
+        BackgroundUploads.shared.cancelAll()
         self.session = nil
         AppSettings.shared.account = nil
         AppSettings.shared.storage = nil
@@ -52,7 +53,7 @@ final class AppModel {
 
     /// iOS даёт около полуминуты, чтобы закончить начатое.
     func wentToBackground() {
-        guard let session, session.isBusy else { return }
+        guard let session, session.isBusy || session.photos.isEnabled else { return }
         var id = UIBackgroundTaskIdentifier.invalid
         let finish = { @MainActor in
             guard id != .invalid else { return }
@@ -61,6 +62,7 @@ final class AppModel {
         }
         id = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { finish() } }
         Task {
+            await session.photos.handOver()
             await session.waitUntilIdle()
             finish()
         }
@@ -70,6 +72,7 @@ final class AppModel {
         restore()
         guard let session else { return }
         await withTaskCancellationHandler {
+            await session.photos.handOver()
             session.runAutomatic()
             await session.waitUntilIdle()
         } onCancel: {

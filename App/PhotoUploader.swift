@@ -15,6 +15,8 @@ final class PhotoUploader: NSObject {
         /// Были на телефоне до включения, и человек решил их не отправлять.
         var skipped: Set<String> = []
         var lastFinished: Date?
+        /// Отданы самой iOS: сколько файлов снимка ещё в пути.
+        var handedOver: [String: Int]? = [:]
     }
 
     private var state: State { didSet { if state.enabled != oldValue.enabled || state.includesVideos != oldValue.includesVideos { save() } } }
@@ -33,6 +35,51 @@ final class PhotoUploader: NSObject {
         self.client = client
         file = folder.appending(path: "photos.json")
         state = (try? JSONDecoder().decode(State.self, from: Data(contentsOf: file))) ?? State()
+        super.init()
+        BackgroundUploads.shared.finished = { [weak self] asset, ok in self?.handedOverFinished(asset, ok) }
+        Task {
+            // iOS могла отменить передачи без нас (например, приложение смахнули): такие снимки отправим сами.
+            let alive = await BackgroundUploads.shared.pendingAssets()
+            state.handedOver = state.handedOver?.filter { alive.contains($0.key) }
+            save()
+        }
+    }
+
+    private func handedOverFinished(_ asset: String, _ ok: Bool) {
+        guard let left = state.handedOver?[asset] else { return }
+        if !ok {
+            state.handedOver?[asset] = nil
+        } else if left <= 1 {
+            state.handedOver?[asset] = nil
+            state.uploaded.insert(asset)
+        } else {
+            state.handedOver?[asset] = left - 1
+        }
+        save()
+    }
+
+    /// Приложение сворачивают: оставшиеся снимки отдаём iOS, она закончит без нас.
+    func handOver() async {
+        // Самоподписанный сертификат фоновая сессия без приложения не проверит.
+        guard state.enabled, client.account.trustedCertificate == nil, authorization == .authorized || authorization == .limited else { return }
+        task?.cancel()
+        await task?.value
+        var folders = Set<String>()
+        for asset in pendingAssets().prefix(100) {
+            guard !Task.isCancelled, task == nil else { return }
+            do {
+                let folder = try await prepareFolder(for: asset, &folders)
+                var files: [(url: URL, name: String)] = []
+                for (resource, name) in Self.files(of: asset) { files.append((try await export(resource), name)) }
+                guard !Task.isCancelled, !files.isEmpty else { return files.forEach { try? FileManager.default.removeItem(at: $0.url) } }
+                state.handedOver = (state.handedOver ?? [:]).merging([asset.localIdentifier: files.count]) { $1 }
+                save()
+                for file in files {
+                    let request = client.backgroundUploadRequest(to: "\(folder)/\(file.name)", modified: asset.creationDate)
+                    BackgroundUploads.shared.send(request, file: file.url, asset: asset.localIdentifier, wifiOnly: AppSettings.shared.wifiOnly)
+                }
+            } catch { return }
+        }
     }
 
     var isEnabled: Bool { state.enabled }
@@ -63,6 +110,9 @@ final class PhotoUploader: NSObject {
         state.enabled = false
         problem = nil
         stop()
+        state.handedOver = [:]
+        BackgroundUploads.shared.cancelAll()
+        save()
     }
 
     func uploadSkipped() {
@@ -103,11 +153,16 @@ final class PhotoUploader: NSObject {
         return found.objects(at: IndexSet(integersIn: 0..<found.count))
     }
 
-    private func run(manually: Bool) async {
-        let pending = allAssets().filter {
+    private func pendingAssets() -> [PHAsset] {
+        allAssets().filter {
             !state.uploaded.contains($0.localIdentifier) && !state.skipped.contains($0.localIdentifier)
+                && state.handedOver?[$0.localIdentifier] == nil
                 && ($0.mediaType == .image || ($0.mediaType == .video && state.includesVideos))
         }
+    }
+
+    private func run(manually: Bool) async {
+        let pending = pendingAssets()
         remaining = pending.count
         problem = nil
         guard !pending.isEmpty else {
@@ -143,40 +198,59 @@ final class PhotoUploader: NSObject {
     }
 
     private func upload(_ asset: PHAsset, folders: inout Set<String>) async throws {
-        let date = asset.creationDate ?? .now
-        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: date)
-        let folder = "\(Self.remoteFolder)/\(String(format: "%04d/%02d", parts.year ?? 1970, parts.month ?? 1))"
-        if !folders.contains(folder) {
-            try await client.ensureFolder(folder)
-            folders.insert(folder)
+        let folder = try await prepareFolder(for: asset, &folders)
+        for (resource, name) in Self.files(of: asset) {
+            currentName = name
+            progress = 0
+            let temporary = try await export(resource)
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            try Task.checkCancellation()
+            try await client.uploadKeepingBoth(temporary, name: name, to: folder, modified: asset.creationDate, skipIdentical: true) { [weak self] value in
+                Task { @MainActor in self?.progress = value }
+            }
         }
+    }
 
+    private func prepareFolder(for asset: PHAsset, _ known: inout Set<String>) async throws -> String {
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: asset.creationDate ?? .now)
+        let folder = "\(Self.remoteFolder)/\(String(format: "%04d/%02d", parts.year ?? 1970, parts.month ?? 1))"
+        if !known.contains(folder) {
+            try await client.ensureFolder(folder)
+            known.insert(folder)
+        }
+        return folder
+    }
+
+    private static func files(of asset: PHAsset) -> [(PHAssetResource, String)] {
         let resources = PHAssetResource.assetResources(for: asset)
         let original = resources.first { $0.type == .photo || $0.type == .video }?.originalFilename ?? "IMG.jpg"
         let base = (original as NSString).deletingPathExtension
-        for resource in resources {
+        return resources.compactMap { resource in
             let ext = (resource.originalFilename as NSString).pathExtension
             let name: String
             switch resource.type {
             case .photo, .video, .alternatePhoto, .pairedVideo: name = "\(base).\(ext)"
             // Снимок правили на телефоне: рядом с оригиналом кладём и готовый вид.
             case .fullSizePhoto, .fullSizeVideo: name = "\(base) (изменено).\(ext)"
-            default: continue
+            default: return nil
             }
-            currentName = name
-            progress = 0
-            let temporary = URL.temporaryDirectory.appending(path: UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: temporary) }
-            let options = PHAssetResourceRequestOptions()
-            // Оригинал может лежать только в iCloud.
-            options.isNetworkAccessAllowed = true
-            try await PHAssetResourceManager.default().writeData(for: resource, toFile: temporary, options: options)
-            try Task.checkCancellation()
-            let safe = RemotePath.isSafeName(name) ? name : "\(asset.localIdentifier.sha256.prefix(12)).\(ext)"
-            try await client.uploadKeepingBoth(temporary, name: safe, to: folder, modified: date, skipIdentical: true) { [weak self] value in
-                Task { @MainActor in self?.progress = value }
-            }
+            return (resource, RemotePath.isSafeName(name) ? name : "\(asset.localIdentifier.sha256.prefix(12)).\(ext)")
         }
+    }
+
+    private func export(_ resource: PHAssetResource) async throws -> URL {
+        let url = BackgroundUploads.folder.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: BackgroundUploads.folder, withIntermediateDirectories: true)
+        let options = PHAssetResourceRequestOptions()
+        // Оригинал может лежать только в iCloud.
+        options.isNetworkAccessAllowed = true
+        do {
+            try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw error
+        }
+        return url
     }
 
     private func save() { try? JSONEncoder().encode(state).write(to: file, options: .atomic) }

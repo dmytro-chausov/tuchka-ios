@@ -32,6 +32,11 @@ struct TuchkaApp: App {
             await Self.scheduleRefresh()
             await app.backgroundRefresh()
         }
+        .backgroundTask(.urlSession(BackgroundUploads.identifier)) {
+            // Само обращение подключает делегата, и iOS отдаёт ему результаты.
+            _ = await BackgroundUploads.shared.pendingAssets()
+            try? await Task.sleep(for: .seconds(2))
+        }
     }
 
     /// Когда именно разбудить приложение, решает iOS: чаще всего ночью и на зарядке.

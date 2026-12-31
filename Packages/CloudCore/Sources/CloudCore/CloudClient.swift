@@ -242,6 +242,13 @@ public final class CloudClient: Sendable {
         return Self.result(response)
     }
 
+    /// Запрос для фоновой сессии iOS: она сама закончит передачу при закрытом приложении. Существующий файл не затирает (ответ 412).
+    public func backgroundUploadRequest(to path: String, modified: Date?) -> URLRequest {
+        var headers = ["Content-Type": "application/octet-stream", "If-None-Match": "*"]
+        if let modified { headers["X-OC-MTime"] = String(Int64(modified.timeIntervalSince1970)) }
+        return request("PUT", fileURL(path), headers: headers)
+    }
+
     /// Загружает в папку, не затирая чужой файл: занятое имя получает номер. Возвращает итоговый путь.
     /// При `skipIdentical` файл того же имени и размера считается уже загруженным.
     @discardableResult
