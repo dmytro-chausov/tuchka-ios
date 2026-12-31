@@ -5,15 +5,21 @@ import FoundationXML
 
 /// Разбирает ответ 207 Multi-Status в список файлов.
 final class MultiStatusParser: NSObject, XMLParserDelegate {
-    private struct Draft {
+    /// Один ответ как есть: адрес и свойства, которые сервер отдал.
+    struct Entry {
         var href = ""
         var values: [String: String] = [:]
         var isFolder = false
+
+        /// Последняя часть адреса: имя в корзине, номер версии.
+        var name: String {
+            let last = href.split(separator: "/").last.map(String.init) ?? ""
+            return last.removingPercentEncoding ?? last
+        }
     }
 
-    private let rootPath: String
-    private var items: [RemoteItem] = []
-    private var draft: Draft?
+    private var entries: [Entry] = []
+    private var draft: Entry?
     private var pending: [String: String] = [:]
     private var pendingFolder = false
     private var status = ""
@@ -21,24 +27,26 @@ final class MultiStatusParser: NSObject, XMLParserDelegate {
     private var isComplete = false
 
     /// `rootPath` — раскодированный путь корня хранилища, например «/remote.php/dav/files/user».
-    private init(rootPath: String) { self.rootPath = rootPath }
-
     static func parse(_ data: Data, rootPath: String) throws -> [RemoteItem] {
-        let delegate = MultiStatusParser(rootPath: rootPath)
+        try entries(data).compactMap { makeItem($0, rootPath: rootPath) }
+    }
+
+    static func entries(_ data: Data) throws -> [Entry] {
+        let delegate = MultiStatusParser()
         let parser = XMLParser(data: data)
         parser.shouldProcessNamespaces = true
         parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         // Обрезанный ответ нельзя принять за полный список: синхронизация решила бы, что файлы удалены.
         guard parser.parse(), delegate.isComplete else { throw CloudError.badResponse }
-        return delegate.items
+        return delegate.entries
     }
 
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
                 attributes: [String: String]) {
         text = ""
         switch name {
-        case "response": draft = Draft()
+        case "response": draft = Entry()
         case "propstat": pending = [:]; pendingFolder = false; status = ""
         case "collection": pendingFolder = true
         default: break
@@ -60,14 +68,14 @@ final class MultiStatusParser: NSObject, XMLParserDelegate {
                 if pendingFolder { draft?.isFolder = true }
             }
         case "response":
-            if let draft, let item = makeItem(draft) { items.append(item) }
+            if let draft { entries.append(draft) }
             draft = nil
         default: pending[name] = value
         }
     }
 
-    private func makeItem(_ draft: Draft) -> RemoteItem? {
-        guard let path = Self.relativePath(href: draft.href, rootPath: rootPath) else { return nil }
+    private static func makeItem(_ draft: Entry, rootPath: String) -> RemoteItem? {
+        guard let path = relativePath(href: draft.href, rootPath: rootPath) else { return nil }
         let v = draft.values
         let files = v["contained-file-count"].flatMap { Int($0) }, folders = v["contained-folder-count"].flatMap { Int($0) }
         return RemoteItem(

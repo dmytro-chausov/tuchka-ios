@@ -21,7 +21,7 @@ public final class CloudClient: Sendable {
     public let account: Account
     private let authorization: String
     private let userAgent: String
-    private let transport: Transport
+    let transport: Transport
     private let chunkSize: Int64
 
     public init(account: Account, password: String, userAgent: String, chunkSize: Int64 = 10 * 1024 * 1024) {
@@ -36,7 +36,7 @@ public final class CloudClient: Sendable {
 
     // MARK: Адреса
 
-    private func url(_ encodedPath: String, query: [URLQueryItem] = []) -> URL {
+    func url(_ encodedPath: String, query: [URLQueryItem] = []) -> URL {
         var parts = URLComponents(url: account.server, resolvingAgainstBaseURL: false)!
         parts.percentEncodedPath += "/" + encodedPath
         if !query.isEmpty {
@@ -49,7 +49,7 @@ public final class CloudClient: Sendable {
 
     private var filesRoot: String { "remote.php/dav/files/" + RemotePath.encode(component: account.userID) }
 
-    private func fileURL(_ path: String) -> URL {
+    func fileURL(_ path: String) -> URL {
         url(path.isEmpty ? filesRoot + "/" : filesRoot + "/" + RemotePath.encode(path))
     }
 
@@ -57,7 +57,7 @@ public final class CloudClient: Sendable {
         account.server.path + "/remote.php/dav/files/" + account.userID
     }
 
-    private func request(_ method: String, _ url: URL, headers: [String: String] = [:], body: String? = nil) -> URLRequest {
+    func request(_ method: String, _ url: URL, headers: [String: String] = [:], body: String? = nil) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue(authorization, forHTTPHeaderField: "Authorization")
@@ -73,7 +73,7 @@ public final class CloudClient: Sendable {
         return request
     }
 
-    private func check(_ response: HTTPURLResponse) throws {
+    func check(_ response: HTTPURLResponse) throws {
         switch response.statusCode {
         case 200..<300: return
         case 300..<400: throw CloudError.redirected(response.value(forHTTPHeaderField: "Location") ?? "")
@@ -82,7 +82,7 @@ public final class CloudClient: Sendable {
     }
 
     @discardableResult
-    private func send(_ request: URLRequest) async throws -> Data {
+    func send(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await transport.data(request)
         try check(response)
         return data
@@ -90,8 +90,8 @@ public final class CloudClient: Sendable {
 
     // MARK: Списки
 
-    private static let namespaces = #"xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns""#
-    private static let properties = """
+    static let namespaces = #"xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns""#
+    static let properties = """
     <d:prop><d:getetag/><d:getlastmodified/><d:resourcetype/><d:getcontenttype/><d:getcontentlength/>\
     <oc:size/><oc:fileid/><oc:permissions/><oc:favorite/><nc:has-preview/>\
     <nc:contained-folder-count/><nc:contained-file-count/></d:prop>
@@ -163,7 +163,7 @@ public final class CloudClient: Sendable {
         "<d:like><d:prop><d:\(property)/></d:prop><d:literal>\(pattern.xmlEscaped)</d:literal></d:like>"
     }
 
-    private func search(where condition: String, select: String, offset: Int, limit: Int) async throws -> [RemoteItem] {
+    func search(where condition: String, select: String, offset: Int, limit: Int) async throws -> [RemoteItem] {
         try await items(request("SEARCH", url("remote.php/dav/"), headers: ["Content-Type": "text/xml"], body: """
         <?xml version="1.0"?><d:searchrequest \(Self.namespaces)><d:basicsearch>\
         <d:select>\(select)</d:select>\
@@ -215,7 +215,12 @@ public final class CloudClient: Sendable {
     /// Скачивает во временный файл и переносит его в `destination`, заменяя прежний. Возвращает etag скачанной версии.
     @discardableResult
     public func download(_ path: String, to destination: URL, progress: ProgressHandler? = nil) async throws -> String {
-        let (temporary, response) = try await transport.download(request("GET", fileURL(path)), progress: progress)
+        try await download(request("GET", fileURL(path)), to: destination, progress: progress)
+    }
+
+    @discardableResult
+    func download(_ request: URLRequest, to destination: URL, progress: ProgressHandler?) async throws -> String {
+        let (temporary, response) = try await transport.download(request, progress: progress)
         defer { try? FileManager.default.removeItem(at: temporary) }
         try check(response)
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -350,7 +355,7 @@ public final class CloudClient: Sendable {
         let ocs: Body
     }
 
-    private func ocs<T: Decodable>(_ type: T.Type, _ method: String, _ path: String, query: [URLQueryItem] = []) async throws -> T {
+    func ocs<T: Decodable>(_ type: T.Type, _ method: String, _ path: String, query: [URLQueryItem] = []) async throws -> T {
         let data = try await send(request(method, url("ocs/v2.php/" + path, query: query + [URLQueryItem(name: "format", value: "json")]),
                                           headers: ["Accept": "application/json"]))
         do { return try JSONDecoder().decode(OCS<T>.self, from: data).ocs.data } catch { throw CloudError.badResponse }
@@ -386,7 +391,6 @@ public final class CloudClient: Sendable {
         ]).url
     }
 
-    /// Отзывает пароль приложения при выходе.
     // MARK: Редакторы документов на сервере
 
     /// Какие редакторы подключены к серверу (ONLYOFFICE, Nextcloud Text) и что они умеют создавать.
@@ -412,6 +416,7 @@ public final class CloudClient: Sendable {
         return url
     }
 
+    /// Отзывает пароль приложения при выходе.
     public func revokeAppPassword() async throws {
         try await send(request("DELETE", url("ocs/v2.php/core/apppassword")))
     }

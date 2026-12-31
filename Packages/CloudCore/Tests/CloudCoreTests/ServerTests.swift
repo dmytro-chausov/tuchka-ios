@@ -178,4 +178,73 @@ struct ServerTests {
         await #expect(throws: CloudError.forbidden) { try await client.createDocument(path, with: creator) }
         try await client.delete(path)
     }
+
+    @Test func trashVersionsCommentsShares() async throws {
+        let root = "Проверка истории \(UUID().uuidString.prefix(6))"
+        try await client.createFolder(root)
+        let path = root + "/план 100% + ещё.txt"
+        try await put("первая", path)
+        try await Task.sleep(for: .seconds(2))
+        try await put("вторая версия", path)
+        let file = try await client.item(at: path)
+
+        #expect(try await client.recent(limit: 20).contains { $0.path == path && !$0.isFolder })
+
+        let old = try await client.versions(of: file)
+        #expect(old.count == 1)
+        if let version = old.first {
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try await client.download(version, of: file, to: copy)
+            #expect(try read(copy) == "первая")
+            try await client.restore(version, of: file)
+            try await client.download(path, to: copy)
+            #expect(try read(copy) == "первая")
+        }
+
+        try await client.addComment("Привет, \"кавычки\" & <теги>", on: file)
+        let comments = try await client.comments(on: file)
+        #expect(comments.map(\.text) == ["Привет, \"кавычки\" & <теги>"])
+        #expect(comments.first.map { abs($0.created.timeIntervalSinceNow) < 120 } == true)
+        if let comment = comments.first { try await client.deleteComment(comment, on: file) }
+        #expect(try await client.comments(on: file).isEmpty)
+
+        let link = try await client.createLink(path)
+        #expect(link.kind == .link && link.link != nil && !link.hasPassword)
+        var changes = ShareChanges()
+        changes.password = "Слож+ный пароль 71!"
+        changes.expires = "2099-01-31"
+        changes.label = "Для бухгалтера"
+        changes.hidesDownload = true
+        changes.permissions = .edit(folder: false)
+        try await client.update(link, changes)
+        let changed = try #require(try await client.shares(of: path).first)
+        #expect(changed.hasPassword && changed.expires == "2099-01-31" && changed.label == "Для бухгалтера" && changed.hidesDownload)
+        #expect(changed.permissions.contains(.update))
+        #expect(try await client.allShares(withMe: false).contains { $0.id == link.id && $0.path == path })
+        var cleared = ShareChanges()
+        cleared.password = ""
+        cleared.expires = ""
+        try await client.update(link, cleared)
+        let plain = try #require(try await client.shares(of: path).first)
+        #expect(!plain.hasPassword && plain.expires == nil)
+        try await client.remove(link)
+        #expect(try await client.shares(of: path).isEmpty)
+
+        let friend = try #require(try await client.shareTargets("friend", folder: true).first { $0.value == "friend" })
+        let shared = try await client.share(root, with: friend, permissions: .edit(folder: true))
+        #expect(shared.kind == .user && shared.isFolder && !shared.recipient.isEmpty)
+        #expect(try await client.allShares(withMe: true).allSatisfy { $0.id != shared.id })
+        try await client.remove(shared)
+
+        try await client.delete(path)
+        let removed = try #require(try await client.trash().first { $0.originalPath == path })
+        #expect(removed.name == RemotePath.name(path) && !removed.isFolder && abs(removed.deleted.timeIntervalSinceNow) < 120)
+        try await client.restore(removed)
+        #expect(try await client.item(at: path).size > 0)
+        try await client.delete(root)
+        let folder = try #require(try await client.trash().first { $0.originalPath == root })
+        #expect(folder.isFolder)
+        try await client.deleteForever(folder)
+        #expect(try await client.trash().allSatisfy { $0.id != folder.id })
+    }
 }
