@@ -50,7 +50,7 @@ struct LoginView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .sheet(item: $page, onDismiss: cancel) { SafariPage(url: $0.url).ignoresSafeArea() }
+        .sheet(item: $page, onDismiss: cancel) { SafariPage(url: $0.urls[0]).ignoresSafeArea() }
         .alert("Соединение без защиты", isPresented: Binding(get: { plainServer != nil }, set: { if !$0 { plainServer = nil } }), presenting: plainServer) { server in
             Button("Всё равно войти") { connect(server) }
             Button("Отменить", role: .cancel) {}
