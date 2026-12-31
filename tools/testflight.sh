@@ -56,7 +56,7 @@ run() { # destination
 X
   if ! xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$work/options.plist" -exportPath "$work/$1" \
       -allowProvisioningUpdates -authenticationKeyPath "$KEY_FILE" -authenticationKeyID "$kid" -authenticationKeyIssuerID "$iss" > "$work/log" 2>&1; then
-    grep -iE "error|ITMS|invalid|agreement|denied|not (found|allowed|permitted)" "$work/log" | sort -u | head -20 \
+    grep -iE "error|ITMS|invalid|agreement|denied|app group|capabilit|entitlement|not (found|allowed|permitted)" "$work/log" | sort -u | head -20 \
       | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<email>/g; s/((Apple|iPhone|iOS|iOS App) (Distribution|Development|Developer)): [^"]*/\1: <name>/g; s/[Tt]eam "[^"]*"/team <name>/g' || true
     echo "::error::Step \"$1\" failed"
     return 1
