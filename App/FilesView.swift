@@ -135,7 +135,9 @@ struct FolderView: View {
                 Label(problem, systemImage: "wifi.exclamationmark").font(.subheadline).foregroundStyle(.secondary)
                     .listRowSeparator(.hidden)
             }
-            ForEach(items) { ItemRow(item: $0, push: push) }
+            ForEach(items) { item in
+                ItemRow(item: item, push: push).listRowSeparator(item.id == items.first?.id ? .hidden : .automatic, edges: .top)
+            }
         }
         .listStyle(.plain)
         .overlay {

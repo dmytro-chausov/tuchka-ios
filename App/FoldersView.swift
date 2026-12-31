@@ -8,7 +8,9 @@ struct FoldersTab: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(sync.pairs) { PairRow(pair: $0) }
+                ForEach(sync.pairs) { pair in
+                    PairRow(pair: pair).listRowSeparator(pair.id == sync.pairs.first?.id ? .hidden : .automatic, edges: .top)
+                }
                 if !sync.pairs.isEmpty {
                     Text("Эти папки одинаковы на iPhone и на сервере. На телефоне они лежат в приложении «Файлы»: «На iPhone», затем «Nextcloud Sync».")
                         .font(.footnote).foregroundStyle(.secondary).listRowSeparator(.hidden)

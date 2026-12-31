@@ -1,6 +1,9 @@
 name: Экраны
 # Настоящий сервер Nextcloud и симулятор iPhone: собирает приложение и снимает его экраны
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      screens: { description: 'Снять все экраны', type: boolean, default: false }
 permissions:
   contents: write
 jobs:
@@ -14,11 +17,14 @@ jobs:
           brew install -q xcodegen
           xcodegen
           xcodebuild -version
-          xcodebuild -quiet -project Tuchka.xcodeproj -scheme Tuchka -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+          xcodebuild -quiet -project Tuchka.xcodeproj -scheme Journey -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build-for-testing
       - name: Сервер Nextcloud
         run: tools/server.sh
+      - name: Путь человека
+        run: tools/journey.sh "$RUNNER_TEMP/sim"
       - name: Экраны
+        if: ${{ inputs.screens }}
         run: tools/screens.sh "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Tuchka.app"
       - name: Снимки в пробный выпуск
         if: always()
