@@ -134,7 +134,7 @@ struct FolderView: View {
         let items = revealsHidden ? sorted : session.hidden.visible(sorted)
         List {
             if isRoot, let storage = settings.storage {
-                StorageRing(storage: storage, accent: settings.accent)
+                StorageBar(storage: storage, accent: settings.accent)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 22, trailing: 20))
             }

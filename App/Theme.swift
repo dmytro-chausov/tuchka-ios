@@ -143,7 +143,8 @@ enum FileKind {
     }
 }
 
-struct StorageRing: View {
+/// Занятое и свободное место: две цифры, полоса и разбивка.
+struct StorageBar: View {
     let storage: AppSettings.Storage
     let accent: Accent
 
@@ -151,64 +152,63 @@ struct StorageRing: View {
         let id: String
         let size: Int64
         let color: Color
-        /// Доля кольца от верхней точки до конца этой части.
-        let end: Double
     }
 
     private var parts: [Part] {
-        let breakdown = storage.breakdown ?? StorageBreakdown()
+        guard let breakdown = storage.breakdown else { return [Part(id: "", size: storage.used, color: accent.ring)] }
         let photos = min(breakdown.photos, storage.used)
         let videos = min(breakdown.videos, storage.used - photos)
-        let other = storage.used - photos - videos
-        let total = Double(max(storage.total ?? storage.used, 1))
         return [
-            Part(id: "Фото", size: photos, color: accent.ring, end: Double(photos) / total),
-            Part(id: "Видео", size: videos, color: accent.second, end: Double(photos + videos) / total),
-            Part(id: "Остальное", size: other, color: accent.extra, end: min(1, Double(storage.used) / total)),
+            Part(id: "Фото", size: photos, color: accent.ring),
+            Part(id: "Видео", size: videos, color: accent.second),
+            Part(id: "Остальное", size: storage.used - photos - videos, color: accent.extra),
         ]
     }
 
     var body: some View {
-        HStack(spacing: 26) {
-            ZStack {
-                Circle().stroke(Color(light: 0xe4e8ec, dark: 0x26262a), lineWidth: 13)
-                if storage.breakdown == nil {
-                    arc(min(1, Double(storage.used) / Double(max(storage.total ?? storage.used, 1))), accent.ring)
-                } else {
-                    // Каждая часть лежит поверх следующей, поэтому рисуем с конца.
-                    ForEach(parts.reversed()) { part in if part.size > 0 { arc(part.end, part.color) } }
-                }
-                VStack(spacing: 1) {
-                    Text(storage.used.bytes).font(.system(size: 23, weight: .bold)).minimumScaleFactor(0.6).lineLimit(1)
-                    Text(storage.total.map { "из \($0.bytes)" } ?? "занято").font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 20)
+        VStack(spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                number("Занято", storage.used.bytes, .leading, .primary)
+                Spacer()
+                if let total = storage.total { number("Осталось", max(0, total - storage.used).bytes, .trailing, accent.tint) }
             }
-            .padding(6.5)
-            .frame(width: 134, height: 134)
-            .accessibilityElement(children: .combine)
-
-            VStack(spacing: 15) {
-                ForEach(parts) { part in
-                    HStack(spacing: 9) {
-                        Circle().fill(part.color).frame(width: 10, height: 10)
-                        Text(part.id).font(.subheadline)
-                        Spacer(minLength: 4)
-                        Text(storage.breakdown == nil ? "…" : part.size.bytes).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            GeometryReader { space in
+                let total = Double(max(storage.total ?? storage.used, 1))
+                HStack(spacing: 2) {
+                    ForEach(parts) { part in
+                        // Совсем маленькая доля всё равно видна.
+                        if part.size > 0 { Rectangle().fill(part.color).frame(width: max(4, (space.size.width - 4) * Double(part.size) / total)) }
                     }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
                 }
+                .frame(width: space.size.width, alignment: .leading)
+                .background(Color(light: 0xe4e8ec, dark: 0x26262a))
+                .clipShape(.capsule)
+            }
+            .frame(height: 14)
+            .accessibilityHidden(true)
+            .animation(.smooth, value: storage)
+            if storage.breakdown != nil {
+                HStack(spacing: 6) {
+                    ForEach(parts) { part in
+                        HStack(spacing: 6) {
+                            Circle().fill(part.color).frame(width: 8, height: 8)
+                            Text("\(part.id) \(part.size.bytes)")
+                        }
+                        if part.id != parts.last?.id { Spacer(minLength: 0) }
+                    }
+                }
+                .font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
 
-    private func arc(_ end: Double, _ color: Color) -> some View {
-        Circle().trim(from: 0, to: end)
-            .stroke(color, style: StrokeStyle(lineWidth: 13, lineCap: end < 1 ? .round : .butt))
-            .rotationEffect(.degrees(-90))
-            .animation(.smooth, value: end)
+    private func number(_ title: String, _ value: String, _ side: HorizontalAlignment, _ color: Color) -> some View {
+        VStack(alignment: side, spacing: 0) {
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(value).font(.system(size: 28, weight: .bold)).foregroundStyle(color).minimumScaleFactor(0.6).lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
