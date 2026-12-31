@@ -4,7 +4,7 @@ import SwiftUI
 
 @main
 struct TuchkaApp: App {
-    static let refreshID = "app.tuchka.ios.refresh"
+    static let refreshID = "app.nextcloudsync.ios.refresh"
     @State private var app = AppModel()
     @State private var settings = AppSettings.shared
     @Environment(\.scenePhase) private var phase

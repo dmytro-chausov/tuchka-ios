@@ -1,6 +1,6 @@
 name: Tuchka
 options:
-  bundleIdPrefix: app.tuchka
+  bundleIdPrefix: app.nextcloudsync
   deploymentTarget: { iOS: "17.0" }
   developmentLanguage: ru
 packages:
@@ -24,7 +24,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [fetch]
-        BGTaskSchedulerPermittedIdentifiers: [app.tuchka.ios.refresh]
+        BGTaskSchedulerPermittedIdentifiers: [app.nextcloudsync.ios.refresh]
         # Папки синхронизации видны в приложении «Файлы»
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -36,7 +36,7 @@ targets:
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.tuchka.ios
+        PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios
         PRODUCT_NAME: Tuchka
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
@@ -53,7 +53,7 @@ targets:
       - target: Tuchka
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.tuchka.ios.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios.uitests
         GENERATE_INFOPLIST_FILE: true
         SWIFT_VERSION: "5.0"
 schemes:

@@ -62,12 +62,11 @@ def token(kid=None):
     return (text + b"." + b64(out)).decode()
 
 
-def call(path, data=None):
-    req = urllib.request.Request(API + path, json.dumps(data).encode() if data else None,
-                                 {"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"})
+def call(path, data=None, method=None):
+    req = urllib.request.Request(API + path, json.dumps(data).encode() if data else None, method=method, headers={"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            return json.load(r)
+            return json.load(r) if r.status != 204 else {}
     except urllib.error.HTTPError as e:
         try:
             errs = json.load(e).get("errors", [])
@@ -91,13 +90,21 @@ if __name__ == "__main__":
     q = urllib.parse.urlencode({"filter[identifier]": bundle, "limit": 200})
     mine = [x for x in call("bundleIds?" + q)["data"] if x["attributes"]["identifier"] == bundle]
     if not mine:
-        mine = [call("bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": bundle, "name": "NC Sync", "platform": "IOS"}}})["data"]]
+        mine = [call("bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": bundle, "name": "Nextcloud Sync", "platform": "IOS"}}})["data"]]
         print("The identifier was registered.")
     seed = mine[0]["attributes"].get("seedId")
     if seed and seed != secret("APPLE_TEAM_ID"):
         sys.exit("::error::APPLE_TEAM_ID is not the team of this key")
     print("The four secrets are right, the identifier is registered.")
     if sys.argv[2:] == ["register"]:
+        # The first identifier of this app, before it was renamed.
+        q = urllib.parse.urlencode({"filter[identifier]": "app.tuchka.ios"})
+        for old in [x for x in call("bundleIds?" + q)["data"] if x["attributes"]["identifier"] == "app.tuchka.ios"]:
+            if call("apps?" + urllib.parse.urlencode({"filter[bundleId]": "app.tuchka.ios"}))["data"]:
+                print("The old identifier has an app record, it stays.")
+            else:
+                call("bundleIds/" + old["id"], method="DELETE")
+                print("The old identifier was removed.")
         sys.exit(0)
     q = urllib.parse.urlencode({"filter[bundleId]": bundle})
     apps = [x for x in call("apps?" + q)["data"] if x["attributes"]["bundleId"] == bundle]
@@ -109,7 +116,7 @@ if __name__ == "__main__":
         groups = [g for g in call("apps/%s/betaGroups?limit=50" % app)["data"] if g["attributes"].get("isInternalGroup")]
         if not groups:
             groups = [call("betaGroups", {"data": {"type": "betaGroups",
-                "attributes": {"name": "NC Sync", "isInternalGroup": True, "hasAccessToAllBuilds": True},
+                "attributes": {"name": "Nextcloud Sync", "isInternalGroup": True, "hasAccessToAllBuilds": True},
                 "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]]
             print("The internal group was made.")
         group = groups[0]["id"]

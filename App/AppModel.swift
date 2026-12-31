@@ -8,7 +8,7 @@ final class AppModel {
     private(set) var session: Session?
     var message: String?
 
-    static let userAgent = "Tuchka (\(UIDevice.current.model))"
+    static let userAgent = "Nextcloud Sync iOS (\(UIDevice.current.model))"
 
     init() {
         #if DEBUG

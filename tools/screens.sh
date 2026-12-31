@@ -1,7 +1,7 @@
 #!/bin/bash
 # Снимает экраны приложения в симуляторе iPhone
 set -euo pipefail
-app=$1; id=app.tuchka.ios
+app=$1; id=app.nextcloudsync.ios
 mkdir -p shots; fell=0
 udid=$(xcrun simctl list devices available | grep "iPhone" | grep -m1 " Pro (" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
 xcrun simctl boot "$udid" 2>/dev/null || true

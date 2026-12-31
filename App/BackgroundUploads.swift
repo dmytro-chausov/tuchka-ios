@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 final class BackgroundUploads: NSObject {
     static let shared = BackgroundUploads()
-    nonisolated static let identifier = "app.tuchka.ios.uploads"
+    nonisolated static let identifier = "app.nextcloudsync.ios.uploads"
     /// Временные копии снимков: система читает их, пока идёт передача.
     nonisolated static let folder = URL.cachesDirectory.appending(path: "outgoing")
 

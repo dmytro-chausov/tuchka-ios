@@ -9,7 +9,7 @@ enum Keychain {
     struct Failure: Error { let status: OSStatus }
 
     private static func query(_ id: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: "app.tuchka.ios", kSecAttrAccount: id]
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: "app.nextcloudsync.ios", kSecAttrAccount: id]
     }
 
     static func save(_ password: String, for id: String) throws {

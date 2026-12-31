@@ -26,14 +26,14 @@ jobs:
         run: |
           export KEY_FILE="$RUNNER_TEMP/key.p8"
           trap 'rm -f "$KEY_FILE"' EXIT
-          python3 tools/asc.py app.tuchka.ios $MODE
+          python3 tools/asc.py app.nextcloudsync.ios $MODE
   testflight:
     needs: check
     if: ${{ !inputs.only_check && !inputs.testers }}
     runs-on: ${{ inputs.mac }}
     timeout-minutes: 30
     env:
-      BUNDLE: app.tuchka.ios
+      BUNDLE: app.nextcloudsync.ios
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

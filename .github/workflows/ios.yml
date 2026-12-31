@@ -22,6 +22,6 @@ jobs:
         run: |
           v=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
           mkdir Payload && cp -R "$RUNNER_TEMP/xcode/Build/Products/Release-iphoneos/Tuchka.app" Payload/
-          zip -qry "NC-Sync-$v.ipa" Payload && ls -la *.ipa
+          zip -qry "Nextcloud-Sync-$v.ipa" Payload && ls -la *.ipa
           # Без подписи: приложение подписывает AltStore вашим Apple ID
-          gh release create "v$v-${{ github.run_number }}" "NC-Sync-$v.ipa" --title "NC Sync $v, сборка ${{ github.run_number }}" --notes "Установка через AltStore."
+          gh release create "v$v-${{ github.run_number }}" "Nextcloud-Sync-$v.ipa" --title "Nextcloud Sync $v, сборка ${{ github.run_number }}" --notes "Установка через AltStore."
