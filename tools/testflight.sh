@@ -29,7 +29,7 @@ cat > "$work/rights.plist" <<X
 </dict></plist>
 X
 for f in "$app"/Frameworks/*.framework; do if [ -e "$f" ]; then codesign -f -s - "$f" 2>/dev/null; fi; done
-# Apple demands an App Group of the Files extension. The app itself does without it: the sign-in goes through the Keychain.
+# The Files extension needs an App Group that the app has too.
 group() { /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups array" -c "Add :com.apple.security.application-groups:0 string group.$BUNDLE" "$1"; }
 # The extensions share the Keychain group of the app: this is how they learn the sign-in.
 for x in "$app"/PlugIns/*.appex; do
@@ -39,6 +39,7 @@ for x in "$app"/PlugIns/*.appex; do
   case "$x" in *TuchkaFiles.appex) group "$work/x.plist";; esac
   codesign -f -s - --entitlements "$work/x.plist" "$x" 2>/dev/null
 done
+group "$work/rights.plist"
 codesign -f -s - --entitlements "$work/rights.plist" "$app" 2>/dev/null
 
 run() { # destination
@@ -68,6 +69,7 @@ unzip -q "$work"/export/*.ipa -d "$work/look"
 codesign --verify --deep --strict "$work/look/Payload/Tuchka.app" 2>/dev/null || { echo "::error::The signature is not whole"; exit 1; }
 codesign -d --entitlements - --xml "$work/look/Payload/Tuchka.app" > "$work/got.plist" 2>/dev/null
 got=$(/usr/libexec/PlistBuddy -c "Print :application-identifier" "$work/got.plist" 2>/dev/null || true)
+/usr/libexec/PlistBuddy -c "Print :com.apple.security.application-groups" "$work/got.plist" 2>/dev/null | grep -q "group.$BUNDLE" || { echo "::error::The signed app has no App Group"; exit 1; }
 [ "$got" = "$team.$BUNDLE" ] || { echo "::error::The signed app has no identifier of its own"; exit 1; }
 for x in "$work"/look/Payload/Tuchka.app/PlugIns/*.appex; do
   codesign -d --entitlements - --xml "$x" > "$work/got.plist" 2>/dev/null
