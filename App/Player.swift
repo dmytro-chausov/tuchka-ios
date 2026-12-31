@@ -121,9 +121,10 @@ final class StreamPlayer: NSObject {
         controller.canStartPictureInPictureAutomaticallyFromInline = true
         self.controller = controller
         self.item = item
+        let saved = Watched.shared.position(of: item, client.account.id)
         Self.top?.present(controller, animated: true) {
             Task {
-                if let saved = Watched.shared.position(of: item, client.account.id) { await player.seek(to: CMTime(seconds: saved, preferredTimescale: 600)) }
+                if let saved { await player.seek(to: CMTime(seconds: saved, preferredTimescale: 600)) }
                 player.play()
             }
         }
