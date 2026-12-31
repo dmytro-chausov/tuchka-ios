@@ -69,13 +69,15 @@ final class MultiStatusParser: NSObject, XMLParserDelegate {
     private func makeItem(_ draft: Draft) -> RemoteItem? {
         guard let path = Self.relativePath(href: draft.href, rootPath: rootPath) else { return nil }
         let v = draft.values
+        let files = v["contained-file-count"].flatMap { Int($0) }, folders = v["contained-folder-count"].flatMap { Int($0) }
         return RemoteItem(
             path: path, isFolder: draft.isFolder,
             etag: ETag.normalize(v["getetag"]), fileID: v["fileid"] ?? "",
             size: Int64(v["size"] ?? v["getcontentlength"] ?? "") ?? 0,
             modified: HTTPDate.parse(v["getlastmodified"] ?? "") ?? .distantPast,
             contentType: v["getcontenttype"] ?? "", permissions: v["permissions"] ?? "",
-            isFavorite: v["favorite"] == "1", hasPreview: v["has-preview"] == "true")
+            isFavorite: v["favorite"] == "1", hasPreview: v["has-preview"] == "true",
+            childCount: files == nil && folders == nil ? nil : (files ?? 0) + (folders ?? 0))
     }
 
     /// Каждая часть пути раскодируется отдельно, чтобы «%2F» или «..» в имени не увели за пределы папки.

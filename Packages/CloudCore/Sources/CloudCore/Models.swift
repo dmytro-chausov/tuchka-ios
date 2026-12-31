@@ -32,6 +32,8 @@ public struct RemoteItem: Codable, Hashable, Sendable, Identifiable {
     public var permissions: String
     public var isFavorite: Bool
     public var hasPreview: Bool
+    /// Сколько файлов и папок лежит прямо внутри, если сервер это сообщил.
+    public var childCount: Int?
 
     public var id: String { fileID.isEmpty ? path : fileID }
     public var name: String { RemotePath.name(path) }
@@ -45,7 +47,7 @@ public struct RemoteItem: Codable, Hashable, Sendable, Identifiable {
 
     public init(path: String, isFolder: Bool, etag: String = "", fileID: String = "", size: Int64 = 0,
                 modified: Date = .distantPast, contentType: String = "", permissions: String = "",
-                isFavorite: Bool = false, hasPreview: Bool = false) {
+                isFavorite: Bool = false, hasPreview: Bool = false, childCount: Int? = nil) {
         self.path = path
         self.isFolder = isFolder
         self.etag = etag
@@ -56,6 +58,7 @@ public struct RemoteItem: Codable, Hashable, Sendable, Identifiable {
         self.permissions = permissions
         self.isFavorite = isFavorite
         self.hasPreview = hasPreview
+        self.childCount = childCount
     }
 }
 
@@ -65,6 +68,16 @@ public struct UserInfo: Sendable, Equatable {
     public var used: Int64
     /// nil — квота не ограничена
     public var total: Int64?
+}
+
+public struct StorageBreakdown: Codable, Sendable, Equatable {
+    public var photos: Int64
+    public var videos: Int64
+
+    public init(photos: Int64 = 0, videos: Int64 = 0) {
+        self.photos = photos
+        self.videos = videos
+    }
 }
 
 public enum CloudError: Error, Equatable, Sendable {

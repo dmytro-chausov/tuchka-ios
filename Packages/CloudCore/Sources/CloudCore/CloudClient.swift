@@ -93,7 +93,8 @@ public final class CloudClient: Sendable {
     private static let namespaces = #"xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns""#
     private static let properties = """
     <d:prop><d:getetag/><d:getlastmodified/><d:resourcetype/><d:getcontenttype/><d:getcontentlength/>\
-    <oc:size/><oc:fileid/><oc:permissions/><oc:favorite/><nc:has-preview/></d:prop>
+    <oc:size/><oc:fileid/><oc:permissions/><oc:favorite/><nc:has-preview/>\
+    <nc:contained-folder-count/><nc:contained-file-count/></d:prop>
     """
 
     private func items(_ request: URLRequest) async throws -> [RemoteItem] {
@@ -130,13 +131,46 @@ public final class CloudClient: Sendable {
     public func search(_ text: String, limit: Int = 100) async throws -> [RemoteItem] {
         let pattern = text.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "%", with: "\\%").replacingOccurrences(of: "_", with: "\\_")
-        return try await items(request("SEARCH", url("remote.php/dav/"), headers: ["Content-Type": "text/xml"], body: """
+        return try await search(where: Self.like("displayname", "%\(pattern)%"), select: Self.properties, offset: 0, limit: limit)
+    }
+
+    /// Фото и видео со всего облака, новые сверху.
+    public func media(offset: Int = 0, limit: Int = 200) async throws -> [RemoteItem] {
+        try await search(where: "<d:or>\(Self.like("getcontenttype", "image/%"))\(Self.like("getcontenttype", "video/%"))</d:or>",
+                         select: Self.properties, offset: offset, limit: limit)
+    }
+
+    /// Готовой разбивки по типам у сервера нет, поэтому складываем размеры найденных файлов.
+    public func storageBreakdown(page: Int = 1000) async throws -> StorageBreakdown {
+        func total(_ type: String) async throws -> Int64 {
+            var sum: Int64 = 0, offset = 0, seen = Set<String>()
+            while true {
+                let found = try await search(where: Self.like("getcontenttype", type),
+                                             select: "<d:prop><oc:size/><oc:fileid/></d:prop>", offset: offset, limit: page)
+                let new = found.filter { seen.insert($0.id).inserted }
+                sum += new.reduce(0) { $0 + $1.size }
+                offset += found.count
+                // Сервер, который не понимает смещение, отдавал бы одну и ту же страницу без конца.
+                if found.count < page || new.isEmpty { return sum }
+            }
+        }
+        async let photos = total("image/%")
+        async let videos = total("video/%")
+        return try await StorageBreakdown(photos: photos, videos: videos)
+    }
+
+    private static func like(_ property: String, _ pattern: String) -> String {
+        "<d:like><d:prop><d:\(property)/></d:prop><d:literal>\(pattern.xmlEscaped)</d:literal></d:like>"
+    }
+
+    private func search(where condition: String, select: String, offset: Int, limit: Int) async throws -> [RemoteItem] {
+        try await items(request("SEARCH", url("remote.php/dav/"), headers: ["Content-Type": "text/xml"], body: """
         <?xml version="1.0"?><d:searchrequest \(Self.namespaces)><d:basicsearch>\
-        <d:select>\(Self.properties)</d:select>\
+        <d:select>\(select)</d:select>\
         <d:from><d:scope><d:href>/files/\(RemotePath.encode(component: account.userID))</d:href><d:depth>infinity</d:depth></d:scope></d:from>\
-        <d:where><d:like><d:prop><d:displayname/></d:prop><d:literal>%\(pattern.xmlEscaped)%</d:literal></d:like></d:where>\
+        <d:where>\(condition)</d:where>\
         <d:orderby><d:order><d:prop><d:getlastmodified/></d:prop><d:descending/></d:order></d:orderby>\
-        <d:limit><d:nresults>\(limit)</d:nresults></d:limit></d:basicsearch></d:searchrequest>
+        <d:limit><d:nresults>\(limit)</d:nresults><s:firstresult xmlns:s="https://github.com/icewind1991/SearchDAV/ns">\(offset)</s:firstresult></d:limit></d:basicsearch></d:searchrequest>
         """))
     }
 
@@ -206,6 +240,24 @@ public final class CloudClient: Sendable {
         let (_, response) = try await transport.upload(request("PUT", fileURL(path), headers: headers), file: file, progress: progress)
         try check(response)
         return Self.result(response)
+    }
+
+    /// Загружает в папку, не затирая чужой файл: занятое имя получает номер. Возвращает итоговый путь.
+    /// При `skipIdentical` файл того же имени и размера считается уже загруженным.
+    @discardableResult
+    public func uploadKeepingBoth(_ file: URL, name: String, to folder: String, modified: Date? = nil, skipIdentical: Bool = false,
+                                  progress: ProgressHandler? = nil) async throws -> String {
+        let size = (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value ?? 0
+        for number in 1...99 {
+            let path = RemotePath.join(folder, number == 1 ? name : RemotePath.adding(suffix: String(number), to: name))
+            do {
+                _ = try await upload(file, to: path, modified: modified, overwrite: .never, progress: progress)
+                return path
+            } catch CloudError.changedOnServer {
+                if skipIdentical, try await item(at: path).size == size { return path }
+            }
+        }
+        throw CloudError.alreadyExists
     }
 
     /// Загрузка частями, вторая версия протокола: папка в uploads, пронумерованные части, сборка через MOVE.

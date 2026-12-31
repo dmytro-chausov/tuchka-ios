@@ -74,6 +74,21 @@ struct ServerTests {
         try await client.delete(folder)
     }
 
+    @Test func mediaAndUniqueNames() async throws {
+        try await client.ensureFolder(folder)
+        let source = work.appending(path: "p"); try write("12345", source)
+        let before = try await client.storageBreakdown()
+        #expect(try await client.uploadKeepingBoth(source, name: "a.jpg", to: folder) == folder + "/a.jpg")
+        #expect(try await client.uploadKeepingBoth(source, name: "a.jpg", to: folder) == folder + "/a (2).jpg")
+        #expect(try await client.uploadKeepingBoth(source, name: "a.jpg", to: folder, skipIdentical: true) == folder + "/a.jpg")
+        #expect(try await client.storageBreakdown().photos == before.photos + 10)
+        #expect(try await client.storageBreakdown(page: 2).photos == before.photos + 10)
+        let first = try await client.media(limit: 1), second = try await client.media(offset: 1, limit: 1)
+        #expect(first.count == 1 && second.count == 1 && first != second)
+        #expect(try await client.item(at: folder).childCount == 2)
+        try await client.delete(folder)
+    }
+
     @Test func wrongPassword() async {
         let bad = CloudClient(account: client.account, password: "нет", userAgent: "Tuchka-test")
         await #expect(throws: CloudError.unauthorized) { try await bad.list("") }
