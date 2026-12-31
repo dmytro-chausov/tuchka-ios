@@ -172,6 +172,18 @@ final class Session {
 
     func touch() { revision += 1 }
 
+    func refreshStorage() async {
+        guard let info = try? await client.userInfo() else { return }
+        let settings = AppSettings.shared, old = settings.storage
+        // Пока ждали ответа, могли открыть другой аккаунт.
+        guard settings.account?.id == account.id else { return }
+        settings.storage = .init(used: info.used, total: info.total, breakdown: old?.breakdown)
+        // Подсчёт фото и видео тяжёлый для сервера, без изменений его не повторяем.
+        if old?.breakdown == nil || old?.used != info.used, let breakdown = try? await client.storageBreakdown(), settings.account?.id == account.id {
+            settings.storage?.breakdown = breakdown
+        }
+    }
+
     func runAutomatic() {
         Task { await documents.load() }
         Task { await notices.load() }

@@ -121,6 +121,8 @@ struct SettingsTab: View {
             .onChange(of: hidden.isOpen) { _, open in if !open { path = Array(path.prefix(1)) } }
             .task { cacheSize = await Cache.size() }
             .task { status = try? await session.client.userStatus() }
+            .onAppear { Task { await session.refreshStorage() } }
+            .refreshable { await session.refreshStorage() }
             .sheet(isPresented: $adding) {
                 LoginView().overlay(alignment: .topTrailing) { Button("Отменить") { adding = false }.padding(20) }
             }
