@@ -247,4 +247,51 @@ struct ServerTests {
         try await client.deleteForever(folder)
         #expect(try await client.trash().allSatisfy { $0.id != folder.id })
     }
+
+    @Test func activityStatusAlbumsPlaces() async throws {
+        let first = try await client.activity(limit: 3)
+        #expect(first.count == 3 && first.allSatisfy { !$0.subject.isEmpty && $0.date > .distantPast })
+        let next = try await client.activity(before: first.last?.id, limit: 3)
+        #expect(next.allSatisfy { $0.id < first.last!.id })
+        #expect(try await client.activity(before: 1, limit: 3).isEmpty)
+
+        let waiting = try await client.notifications()
+        for one in waiting { try await client.dismiss(one) }
+        #expect(try await client.notifications().isEmpty)
+
+        let until = Date(timeIntervalSinceNow: 3600)
+        try await client.setStatus(UserStatus(kind: .dnd, icon: "🎧", message: "Слушаю & работаю + думаю", clearAt: until))
+        let status = try #require(try await client.userStatus())
+        #expect(status.kind == .dnd && status.icon == "🎧" && status.message == "Слушаю & работаю + думаю")
+        #expect(abs(status.clearAt!.timeIntervalSince(until)) < 2)
+        try await client.setStatus(UserStatus(kind: .online))
+        #expect(try await client.userStatus()?.message == nil)
+
+        let name = "Отпуск \(UUID().uuidString.prefix(6))"
+        try await client.createAlbum(name)
+        let album = try #require(try await client.albums().first { $0.name == name })
+        #expect(album.count == 0 && album.cover == nil)
+        let photo = try await client.item(at: "Photos/Library.jpg")
+        try await client.add(photo, to: album)
+        try await client.add(photo, to: album)
+        let inside = try await client.photos(in: album)
+        #expect(inside.map(\.path) == ["Photos/Library.jpg"] && inside.first?.id == photo.id)
+        #expect(try await client.albums().first { $0.name == name }?.cover == photo.fileID)
+        try await client.renameAlbum(album, to: name + " 2")
+        let renamed = try #require(try await client.albums().first { $0.name == name + " 2" })
+        try await client.remove(photo, from: renamed)
+        #expect(try await client.photos(in: renamed).isEmpty)
+        try await client.deleteAlbum(renamed)
+        #expect(try await client.item(at: "Photos/Library.jpg").id == photo.id)
+
+        let places = Collected()
+        try await client.placedPhotos(page: 5) { await places.add($0) }
+        let dublin = try #require(await places.all.first { $0.item.path == "Photos/dublin.jpg" })
+        #expect(abs(dublin.latitude - 53.3497) < 0.001 && abs(dublin.longitude + 6.2603) < 0.001)
+    }
+}
+
+private actor Collected {
+    var all: [PlacedPhoto] = []
+    func add(_ new: [PlacedPhoto]) { all += new }
 }

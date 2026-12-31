@@ -53,7 +53,7 @@ public final class CloudClient: Sendable {
         url(path.isEmpty ? filesRoot + "/" : filesRoot + "/" + RemotePath.encode(path))
     }
 
-    private var davRootPath: String {
+    var davRootPath: String {
         account.server.path + "/remote.php/dav/files/" + account.userID
     }
 
@@ -159,19 +159,24 @@ public final class CloudClient: Sendable {
         return try await StorageBreakdown(photos: photos, videos: videos)
     }
 
-    private static func like(_ property: String, _ pattern: String) -> String {
+    static func like(_ property: String, _ pattern: String) -> String {
         "<d:like><d:prop><d:\(property)/></d:prop><d:literal>\(pattern.xmlEscaped)</d:literal></d:like>"
     }
 
     func search(where condition: String, select: String, offset: Int, limit: Int) async throws -> [RemoteItem] {
-        try await items(request("SEARCH", url("remote.php/dav/"), headers: ["Content-Type": "text/xml"], body: """
+        try await searchEntries(where: condition, select: select, offset: offset, limit: limit)
+            .compactMap { MultiStatusParser.makeItem($0, rootPath: davRootPath) }
+    }
+
+    func searchEntries(where condition: String, select: String, offset: Int, limit: Int) async throws -> [MultiStatusParser.Entry] {
+        try MultiStatusParser.entries(try await send(request("SEARCH", url("remote.php/dav/"), headers: ["Content-Type": "text/xml"], body: """
         <?xml version="1.0"?><d:searchrequest \(Self.namespaces)><d:basicsearch>\
         <d:select>\(select)</d:select>\
         <d:from><d:scope><d:href>/files/\(RemotePath.encode(component: account.userID))</d:href><d:depth>infinity</d:depth></d:scope></d:from>\
         <d:where>\(condition)</d:where>\
         <d:orderby><d:order><d:prop><d:getlastmodified/></d:prop><d:descending/></d:order></d:orderby>\
         <d:limit><d:nresults>\(limit)</d:nresults><s:firstresult xmlns:s="https://github.com/icewind1991/SearchDAV/ns">\(offset)</s:firstresult></d:limit></d:basicsearch></d:searchrequest>
-        """))
+        """)))
     }
 
     // MARK: Действия
@@ -355,9 +360,12 @@ public final class CloudClient: Sendable {
         let ocs: Body
     }
 
+    /// На этом языке сервер присылает готовые фразы: события, уведомления.
+    private static let language = "ru"
+
     func ocs<T: Decodable>(_ type: T.Type, _ method: String, _ path: String, query: [URLQueryItem] = []) async throws -> T {
         let data = try await send(request(method, url("ocs/v2.php/" + path, query: query + [URLQueryItem(name: "format", value: "json")]),
-                                          headers: ["Accept": "application/json"]))
+                                          headers: ["Accept": "application/json", "Accept-Language": Self.language]))
         do { return try JSONDecoder().decode(OCS<T>.self, from: data).ocs.data } catch { throw CloudError.badResponse }
     }
 

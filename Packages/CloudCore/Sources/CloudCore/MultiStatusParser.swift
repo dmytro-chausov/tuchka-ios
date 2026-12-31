@@ -74,7 +74,7 @@ final class MultiStatusParser: NSObject, XMLParserDelegate {
         }
     }
 
-    private static func makeItem(_ draft: Entry, rootPath: String) -> RemoteItem? {
+    static func makeItem(_ draft: Entry, rootPath: String) -> RemoteItem? {
         guard let path = relativePath(href: draft.href, rootPath: rootPath) else { return nil }
         let v = draft.values
         let files = v["contained-file-count"].flatMap { Int($0) }, folders = v["contained-folder-count"].flatMap { Int($0) }
