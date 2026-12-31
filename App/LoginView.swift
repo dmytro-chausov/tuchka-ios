@@ -102,7 +102,7 @@ struct LoginView: View {
 
     /// Окно закрыли раньше, чем сервер подтвердил вход. Даём пару секунд: человек мог нажать «Готово» сразу после подтверждения.
     private func cancel() {
-        guard app.session == nil else { return }
+        guard busy else { return }
         let current = work
         Task {
             try? await Task.sleep(for: .seconds(3))

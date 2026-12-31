@@ -79,7 +79,7 @@ final class PhotoUploader: NSObject {
                     let request = client.backgroundUploadRequest(to: "\(folder)/\(file.name)", modified: asset.creationDate)
                     BackgroundUploads.shared.send(request, file: file.url, asset: asset.localIdentifier, wifiOnly: AppSettings.shared.wifiOnly)
                 }
-            } catch { return }
+            } catch { return Journal.shared.write("Фото в фоне", error) }
         }
     }
 
@@ -244,6 +244,7 @@ final class PhotoUploader: NSObject {
                 markUploaded(asset.localIdentifier)
             } catch {
                 if error.isCancellation { break }
+                Journal.shared.write("Автозагрузка", error)
                 failures += 1
                 problem = error.russian
                 // Эти ошибки повторятся на каждом снимке, дальше идти незачем.

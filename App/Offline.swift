@@ -75,6 +75,7 @@ final class OfflineStore {
                 } catch {
                     if error.isCancellation { return }
                     problems[saved.id] = error.russian
+                    Journal.shared.write("Без интернета", error)
                     if error is URLError { break }
                 }
             }

@@ -140,6 +140,7 @@ final class SyncStore {
                 status[pair.id] = .remoteMissing
             } catch {
                 guard pairs.contains(where: { $0.id == pair.id }) else { return }
+                Journal.shared.write("Синхронизация", error)
                 status[pair.id] = error.isCancellation ? .idle : .failed(error.russian)
             }
         }

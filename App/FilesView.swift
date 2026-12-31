@@ -8,6 +8,8 @@ enum FilesRoute: Hashable {
     case collection(CollectionView.Kind)
     case offline
     case trash
+    case feed
+    case journal
     /// Скрытая папка, открытая после пин-кода.
     case hidden(String)
 }
@@ -47,6 +49,8 @@ struct FilesDestination: View {
         case .collection(let kind): CollectionView(kind: kind, push: push)
         case .offline: OfflineView(push: push)
         case .trash: TrashView()
+        case .feed: FeedView()
+        case .journal: JournalView()
         case .hidden: EmptyView()
         }
     }

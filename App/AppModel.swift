@@ -25,9 +25,29 @@ final class AppModel {
 
     func signIn(_ account: Account, password: String) throws {
         try Keychain.save(password, for: account.id)
+        let settings = AppSettings.shared
+        settings.accounts = settings.accounts.filter { $0.id != account.id } + [account]
+        open(account, password: password)
+    }
+
+    private func open(_ account: Account, password: String) {
+        session?.stop()
+        session?.hidden.lock()
         AppSettings.shared.account = account
+        AppSettings.shared.storage = nil
         session = Session(account: account, password: password, app: self)
         session?.runAutomatic()
+    }
+
+    /// Автозагрузка и синхронизация идут только в открытом аккаунте.
+    func switchTo(_ account: Account) {
+        guard account.id != session?.account.id else { return }
+        guard let password = Keychain.password(for: account.id) else {
+            message = "Ключ этого аккаунта потерян. Войдите в него заново."
+            AppSettings.shared.accounts.removeAll { $0.id == account.id }
+            return
+        }
+        open(account, password: password)
     }
 
     /// Папки синхронизации и список отправленных фото остаются: после повторного входа всё продолжится с того же места.
@@ -37,10 +57,12 @@ final class AppModel {
         BackgroundUploads.shared.cancelAll()
         self.session = nil
         AppSettings.shared.account = nil
+        AppSettings.shared.accounts.removeAll { $0.id == session.account.id }
         AppSettings.shared.storage = nil
         Keychain.remove(session.account.id)
         session.hidden.forgetPIN()
         Cache.clear()
+        if let next = AppSettings.shared.accounts.first { switchTo(next) }
         try? await session.client.revokeAppPassword()
     }
 
@@ -77,6 +99,7 @@ final class AppModel {
         restore()
         guard let session else { return }
         await withTaskCancellationHandler {
+            await session.notices.load()
             await session.photos.handOver()
             session.runAutomatic()
             await session.waitUntilIdle()
@@ -87,6 +110,7 @@ final class AppModel {
 
     func show(_ error: Error) {
         guard !error.isCancellation else { return }
+        Journal.shared.write("Действие", error)
         message = error.russian
     }
 }
@@ -103,6 +127,7 @@ final class Session {
     let hidden: HiddenFolders
     let documents: Documents
     let offline: OfflineStore
+    let notices: Notices
     /// Открытое окно «Доступ, версии, комментарии».
     var details: Details?
 
@@ -128,6 +153,7 @@ final class Session {
         opener = FileOpener(client: client, offline: offline)
         hidden = HiddenFolders(account: account.id, folder: folder)
         documents = Documents(client: client)
+        notices = Notices(client: client)
         uploads.finished = { [weak self] in self?.touch() }
         uploads.failed = { [weak app] in app?.show($0) }
         documents.failed = { [weak app] in app?.show($0) }
@@ -146,6 +172,7 @@ final class Session {
 
     func runAutomatic() {
         Task { await documents.load() }
+        Task { await notices.load() }
         photos.start()
         sync.startAutomatic()
         offline.refresh(automatic: true)

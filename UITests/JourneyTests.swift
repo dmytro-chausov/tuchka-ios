@@ -204,4 +204,48 @@ final class JourneyTests: XCTestCase {
         snap("13-auto-upload")
         XCTAssertTrue(done, "Отправлены не все 6 фото")
     }
+
+    /// События, статус, альбомы и карта
+    func test7FeedStatusAlbumsMap() {
+        let app = signedIn(tab: "me")
+        XCTAssertTrue(app.staticTexts["Что нового"].waitForExistence(timeout: 60))
+        sleep(3)
+        snap("30-me")
+        app.staticTexts["Что нового"].tap()
+        tapFirst([app.buttons["События"]], "События")
+        sleep(6)
+        snap("31-events")
+        app.navigationBars.buttons.firstMatch.tap()
+        tapFirst([app.buttons["Поставить статус"], app.staticTexts["Поставить статус"], app.staticTexts["В сети"]], "Статус")
+        let message = app.textFields.firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 20))
+        sleep(2)
+        message.tap()
+        message.typeText("Проверка")
+        snap("32-status")
+        app.buttons["Сохранить"].tap()
+        XCTAssertTrue(app.staticTexts["Проверка"].waitForExistence(timeout: 20), "Статус не сохранился")
+
+        app.tabBars.buttons["Фото"].tap()
+        app.buttons["Альбомы"].tap()
+        tapFirst([app.buttons["Новый альбом"]], "Новый альбом")
+        app.alerts.textFields.firstMatch.typeText("Отпуск")
+        app.alerts.buttons["Создать"].tap()
+        XCTAssertTrue(app.staticTexts["Отпуск"].waitForExistence(timeout: 20), "Альбом не создался")
+        snap("33-albums")
+        app.buttons["Карта"].tap()
+        sleep(12)
+        snap("34-map")
+    }
+
+    /// Второй аккаунт открывается рядом с первым
+    func test8AccountSheet() {
+        let app = signedIn(tab: "me")
+        XCTAssertTrue(app.staticTexts["Что нового"].waitForExistence(timeout: 60))
+        tapFirst([app.buttons["Добавить аккаунт"]], "Добавить аккаунт")
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10))
+        snap("35-add-account")
+        app.buttons["Отменить"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Что нового"].waitForExistence(timeout: 10))
+    }
 }

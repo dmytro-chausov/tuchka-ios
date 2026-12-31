@@ -10,6 +10,13 @@ struct PhotosTab: View {
     @State private var busy = false
     @State private var problem: String?
     @State private var settingsOpen = false
+    @State private var page: Page = .timeline
+    @State private var choosingAlbum: RemoteItem?
+
+    enum Page: String, CaseIterable, Identifiable {
+        case timeline = "Лента", albums = "Альбомы", map = "Карта"
+        var id: Self { self }
+    }
 
     private struct Month: Identifiable { let id: Date; var items: [RemoteItem] }
 
@@ -24,10 +31,29 @@ struct PhotosTab: View {
 
     var body: some View {
         NavigationStack {
+            Group {
+                switch page {
+                case .timeline: timeline
+                case .albums: AlbumsPage()
+                case .map: PhotoMap()
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                Picker("Вид", selection: $page) { ForEach(Page.allCases) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented).padding(.horizontal, 20).padding(.vertical, 8).background(.bar)
+            }
+            .navigationTitle("Фото")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: PhotoAlbum.self) { AlbumView(album: $0) }
+        }
+        .sheet(item: $choosingAlbum) { AlbumChooser(item: $0) }
+    }
+
+    private var timeline: some View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     Button { settingsOpen = true } label: { UploadStatusRow() }
-                        .buttonStyle(.plain).padding(.horizontal, 20).padding(.bottom, 18)
+                        .buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 18)
                     ForEach(months) { month in
                         Text(month.id.formatted(.dateTime.month(.wide).year()).capitalizedFirst)
                             .font(.title3.bold()).padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 10)
@@ -38,6 +64,7 @@ struct PhotosTab: View {
                                     .contextMenu {
                                         Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send([item]) }
                                         if item.canShare { Button("Ссылка на сервер", systemImage: "link") { session.shareLink(for: item) } }
+                                        Button("Добавить в альбом", systemImage: "rectangle.stack.badge.plus") { choosingAlbum = item }
                                         Button("Доступ и версии", systemImage: "person.2") { session.details = .init(item: item, page: .access) }
                                     }
                             }
@@ -58,13 +85,11 @@ struct PhotosTab: View {
             .refreshable { await reload() }
             .task(id: session.revision) { await reload() }
             .onChange(of: uploader.isRunning) { _, running in if !running, uploader.isEnabled { Task { await reload() } } }
-            .navigationTitle("Фото")
             .sheet(isPresented: $settingsOpen) {
                 NavigationStack {
                     PhotoUploadSettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { settingsOpen = false } } }
                 }
             }
-        }
     }
 
     private func reload() async {
@@ -93,7 +118,7 @@ struct PhotosTab: View {
     }
 }
 
-private struct PhotoCell: View {
+struct PhotoCell: View {
     @Environment(Session.self) private var session
     let item: RemoteItem
     @State private var image: UIImage?

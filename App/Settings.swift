@@ -33,6 +33,10 @@ final class AppSettings {
     /// Снятое камерой приложения сохранять и в «Фото» iPhone.
     var savesToCameraRoll: Bool { didSet { store.set(savesToCameraRoll, forKey: "cameraRoll") } }
     var lockEnabled: Bool { didSet { store.set(lockEnabled, forKey: "lock") } }
+    /// Показывать уведомления сервера на экране iPhone.
+    var notifies: Bool { didSet { store.set(notifies, forKey: "notifies") } }
+    /// Все аккаунты, в которые выполнен вход; `account` — открытый сейчас.
+    var accounts: [Account] { didSet { save(accounts, "accounts") } }
     var account: Account? { didSet { save(account, "account") } }
     var storage: Storage? { didSet { save(storage, "storage") } }
 
@@ -50,7 +54,11 @@ final class AppSettings {
         desktopEditor = store.object(forKey: "desktopEditor") as? Bool ?? true
         savesToCameraRoll = store.bool(forKey: "cameraRoll")
         lockEnabled = store.bool(forKey: "lock")
-        account = read("account")
+        notifies = store.bool(forKey: "notifies")
+        let current: Account? = read("account")
+        account = current
+        // В первых сборках аккаунт был один.
+        accounts = read("accounts") ?? [current].compactMap { $0 }
         storage = read("storage")
     }
 
