@@ -215,7 +215,7 @@ private struct ShareEditor: View {
         var new = ShareChanges()
         if editable != share.permissions.contains(.update) {
             // Право «делиться дальше» здесь не показываем, поэтому и не трогаем.
-            new.permissions = (editable ? .edit(folder: item.isFolder) : .read).union(share.permissions.intersection(.share))
+            new.permissions = (editable ? Share.Permissions.edit(folder: item.isFolder) : .read).union(share.permissions.intersection(.share))
         }
         if !protected, share.hasPassword { new.password = "" }
         if protected, !password.isEmpty { new.password = password }
