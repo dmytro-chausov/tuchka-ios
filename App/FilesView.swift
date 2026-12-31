@@ -284,7 +284,7 @@ struct FolderView: View {
         session.hidden.notice(model.items)
         guard isRoot, let info = try? await session.client.userInfo() else { return }
         let old = settings.storage
-        settings.storage = .init(used: info.used, total: info.total, breakdown: old?.breakdown, hasQuota: info.hasQuota, free: info.free, disk: info.disk)
+        settings.storage = .init(used: info.used, total: info.total, breakdown: old?.breakdown)
         // Подсчёт фото и видео тяжёлый для сервера, без изменений его не повторяем.
         if old?.breakdown == nil || old?.used != info.used, let breakdown = try? await session.client.storageBreakdown() {
             settings.storage?.breakdown = breakdown

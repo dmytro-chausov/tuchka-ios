@@ -7,21 +7,9 @@ final class AppSettings {
 
     struct Storage: Codable, Equatable {
         var used: Int64
+        /// Выделенное место; nil — безлимитно.
         var total: Int64?
         var breakdown: StorageBreakdown?
-        /// Нет в настройках прежних сборок.
-        var hasQuota: Bool?
-        var free: Int64?
-        var disk: Int64?
-
-        /// Без квоты считаются только файлы человека: на диске есть и другое.
-        var usedTitle: String { hasQuota == false ? "Ваши файлы" : "Занято" }
-        var left: Int64? { free ?? total.map { max(0, $0 - used) } }
-        /// Корзина, прежние версии, миниатюры и запас файловой системы.
-        var service: Int64? {
-            guard let disk, let free, disk - free - used > 0 else { return nil }
-            return disk - free - used
-        }
     }
 
     enum Appearance: String, CaseIterable, Identifiable {

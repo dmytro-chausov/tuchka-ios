@@ -378,35 +378,8 @@ public final class CloudClient: Sendable {
         }
         let reply = try await ocs(Reply.self, "GET", "cloud/user")
         let used = Int64(reply.quota?.used ?? 0)
-        var info = UserInfo(id: reply.id, displayName: reply.displayname ?? reply.id, used: used, hasQuota: false)
-        if let quota = reply.quota?.total, quota > 0 {
-            info.total = Int64(quota)
-            info.hasQuota = true
-        } else if let free = try? await freeDiskSpace() {
-            info.free = free
-            info.disk = try? await diskSize(free: free)
-            info.total = info.disk ?? used + free
-        }
-        return info
-    }
-
-    /// Сервер перечисляет диски без имён, парами «занято, свободно» в гигабайтах. Нужный узнаём по свободному месту;
-    /// Nextcloud показывает его чуть меньшим, потому что держит сто мегабайт про запас.
-    private func diskSize(free: Int64) async throws -> Int64? {
-        let gigabyte = 1_073_741_824.0
-        let disks = try await ocs([[Double]].self, "GET", "apps/serverinfo/api/v1/diskdata")
-        let fitting = disks.filter { $0.count == 2 && abs($0[1] - Double(free) / gigabyte) < 0.3 }.map { $0[0] + $0[1] }
-        // Два разных диска с одинаковым остатком не различить.
-        guard let size = fitting.first, fitting.allSatisfy({ abs($0 - size) < 0.2 }) else { return nil }
-        return Int64(size * gigabyte)
-    }
-
-    /// Без квоты сервер в профиле пишет «безлимит», а настоящее свободное место на диске знает его страница «Файлы».
-    private func freeDiskSpace() async throws -> Int64 {
-        struct Reply: Decodable { struct Stats: Decodable { let free: Double }; let data: Stats }
-        let data = try await send(request("GET", url("index.php/apps/files/api/v1/stats"), headers: ["Accept": "application/json"]))
-        guard let free = try? JSONDecoder().decode(Reply.self, from: data).data.free, free >= 0 else { throw CloudError.badResponse }
-        return Int64(free)
+        let total = (reply.quota?.total).flatMap { $0 > 0 ? Int64($0) : nil }
+        return UserInfo(id: reply.id, displayName: reply.displayname ?? reply.id, used: used, total: total)
     }
 
     /// Создаёт публичную ссылку на файл или папку (только просмотр).
