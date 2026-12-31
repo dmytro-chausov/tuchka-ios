@@ -25,3 +25,4 @@ for n in 1 2 3; do printf 'Отчёт %s\n' "$n" | dav -T - "$root/$work/report-
 dav -T tools/dublin.jpg "$root/Photos/dublin.jpg" 2>/dev/null || dav -T "$GITHUB_WORKSPACE/tools/dublin.jpg" "$root/Photos/dublin.jpg"
 for _ in 1 2; do php -d memory_limit=1G cron.php || true; done
 dav -T "${GITHUB_WORKSPACE:-.}/tools/film.mkv" "$root/$work/film.mkv"
+dav -T "${GITHUB_WORKSPACE:-.}/tools/clip.mp4" "$root/$work/clip.mp4"

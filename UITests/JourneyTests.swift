@@ -253,13 +253,16 @@ final class JourneyTests: XCTestCase {
     func test9Video() {
         let app = signedIn()
         XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
-        for _ in 0..<6 where !(app.staticTexts["Nextcloud intro.mp4"].exists && app.staticTexts["Nextcloud intro.mp4"].isHittable) { app.swipeUp() }
-        app.staticTexts["Nextcloud intro.mp4"].tap()
-        sleep(8)
+        app.staticTexts["Работа"].tap()
+        XCTAssertTrue(app.staticTexts["clip.mp4"].waitForExistence(timeout: 20))
+        app.staticTexts["clip.mp4"].tap()
+        sleep(12)
         snap("40-video")
-        app.windows.firstMatch.tap()
+        if !app.buttons["Пауза"].exists, !app.buttons["Pause"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() }
         sleep(1)
+        let texts = app.staticTexts.allElementsBoundByIndex.map(\.label)
         snap("41-video-controls")
+        XCTAssertFalse(texts.contains("0:00"), "Видео не идёт: \(texts)")
         XCTAssertFalse(app.tabBars.buttons["Файлы"].isHittable, "Проигрыватель не открылся")
     }
 
