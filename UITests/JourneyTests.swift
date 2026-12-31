@@ -270,7 +270,7 @@ final class JourneyTests: XCTestCase {
     func test12PhotoFoldersAndSpace() {
         let app = signedIn()
         app.tabBars.buttons["Фото"].tap()
-        app.buttons["Папки"].firstMatch.tap()
+        app.navigationBars.buttons["Папки"].firstMatch.tap()
         app.buttons["Добавить папку"].tap()
         XCTAssertTrue(app.staticTexts["Photos"].waitForExistence(timeout: 20))
         app.staticTexts["Photos"].tap()
@@ -316,7 +316,7 @@ final class JourneyTests: XCTestCase {
         place.tap()
         sleep(10)
         snap("83-files-server")
-        XCTAssertTrue(files.staticTexts["Работа"].waitForExistence(timeout: 20), "Папки сервера не видны")
+        XCTAssertTrue(files.staticTexts["Documents"].waitForExistence(timeout: 20), "Папки сервера не видны")
     }
 
     /// Музыка и новые страницы «Аккаунта» открываются
@@ -326,7 +326,7 @@ final class JourneyTests: XCTestCase {
             let row = app.staticTexts[name]
             for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp() }
             row.tap()
-            sleep(4)
+            sleep(index == 0 ? 15 : 3)
             snap("9\(index)-page")
             app.navigationBars.buttons.firstMatch.tap()
             sleep(1)
