@@ -295,7 +295,7 @@ private struct FilmSurface: UIViewRepresentable {
             guard side > 0, shape.isFinite, shape > 0 else { return }
             let picture = shape >= 1 ? CGSize(width: side, height: side / shape) : CGSize(width: side * shape, height: side)
             let across = bounds.width / picture.width, down = bounds.height / picture.height
-            let scale = fills ? max(across, down) : min(across, down)
+            let scale = fills && bounds.width > bounds.height ? max(across, down) : min(across, down)
             film.position = CGPoint(x: bounds.midX, y: bounds.midY)
             film.transform = CATransform3DMakeScale(scale, scale, 1)
         }
@@ -330,6 +330,7 @@ struct FilmView: View {
     @State private var dragged: Double?
     @State private var speed = 1.0
     @AppStorage("filmFills") private var fills = false
+    @Environment(\.verticalSizeClass) private var height
     @State private var touched = Date.now
 
     var body: some View {
@@ -373,7 +374,7 @@ struct FilmView: View {
                 button("Закрыть", "xmark") { dismiss() }
                 Text(film.item.name).font(.headline).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
-                button(fills ? "Показать целиком" : "На весь экран", fills ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") { fills.toggle() }
+                if height == .compact { button(fills ? "Показать целиком" : "На весь экран", fills ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") { fills.toggle() } }
                 menu
             }
             Spacer()

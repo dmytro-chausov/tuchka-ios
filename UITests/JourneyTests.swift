@@ -287,7 +287,7 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["Работа"].tap()
         XCTAssertTrue(app.staticTexts["film.mkv"].waitForExistence(timeout: 20))
         app.staticTexts["film.mkv"].tap()
-        sleep(8)
+        sleep(20)
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(4)
         snap("70-mkv-landscape")
