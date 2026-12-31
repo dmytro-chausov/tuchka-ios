@@ -17,7 +17,7 @@ targets:
       - target: TuchkaShare
       - target: TuchkaWidgets
       - target: TuchkaFiles
-    entitlements: { path: App/Rights.entitlements, properties: { keychain-access-groups: ["$(AppIdentifierPrefix)app.nextcloudsync.ios"], com.apple.security.application-groups: [group.app.nextcloudsync.ios] } }
+    entitlements: { path: App/Rights.entitlements, properties: { keychain-access-groups: ["$(AppIdentifierPrefix)app.nextcloudsync.ios"] } }
     info:
       path: App/Info.plist
       properties:
