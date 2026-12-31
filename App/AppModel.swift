@@ -89,6 +89,8 @@ final class AppModel {
             session.opener.preview = nil
             session.opener.player.close()
             session.opener.film = nil
+            session.opener.floating?.stop()
+            session.opener.floating = nil
         }
         guard let session, session.isBusy || session.photos.isEnabled else { return }
         var id = UIBackgroundTaskIdentifier.invalid
@@ -226,6 +228,8 @@ final class Session {
         stopTransfers()
         music.stop()
         opener.player.close()
+        opener.floating?.stop()
+        opener.floating = nil
     }
 
     func waitUntilIdle() async {

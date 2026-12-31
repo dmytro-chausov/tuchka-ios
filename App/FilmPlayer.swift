@@ -7,12 +7,8 @@ import UIKit
 /// Проигрыватель MPV для того, что не понимает проигрыватель Apple: MKV, AVI и прочее.
 /// Сам в сеть не ходит: файл ему читает CloudClient, поэтому пароль и проверка сертификата остаются у нас.
 @MainActor @Observable
-final class MPVEngine {
-    struct Track: Identifiable, Hashable {
-        let id: Int
-        let kind: String
-        let title: String
-    }
+final class MPVEngine: PlayerEngine {
+    typealias Track = FilmTrack
 
     private(set) var time = 0.0
     private(set) var duration = 0.0
@@ -20,9 +16,11 @@ final class MPVEngine {
     private(set) var buffering = true
     private(set) var finished = false
     private(set) var problem: String?
+    let fallsBack = false
     private(set) var tracks: [Track] = []
     private(set) var audio = 0
     private(set) var subtitles = 0
+    private(set) var video = CGSize(width: 16, height: 9)
     @ObservationIgnored private var core: Core?
     @ObservationIgnored private var account = ""
     @ObservationIgnored private var search: Task<Void, Never>?
@@ -80,6 +78,10 @@ final class MPVEngine {
         case .duration(let value): duration = value
         case .paused(let value): paused = value
         case .buffering(let value): buffering = value
+        case .size(let value):
+            video = value
+            // Высота букв считается от всего квадрата, а картинка занимает только его часть.
+            core?.set("sub-scale", String(min(1, value.height / value.width)))
         case .loaded:
             buffering = false
             opened = true
@@ -124,7 +126,7 @@ final class MPVEngine {
 /// Сама библиотека libmpv. Все вызовы идут в своей очереди.
 private final class Core: @unchecked Sendable {
     enum Event: Sendable {
-        case time(Double), duration(Double), paused(Bool), buffering(Bool)
+        case time(Double), duration(Double), paused(Bool), buffering(Bool), size(CGSize)
         case tracks([MPVEngine.Track], audio: Int, subtitles: Int)
         case loaded, finished, failed(Int32)
     }
@@ -154,6 +156,7 @@ private final class Core: @unchecked Sendable {
         var options = [
             "vo": "gpu-next", "gpu-api": "vulkan", "gpu-context": "moltenvk", "hwdec": "videotoolbox", "ao": "audiounit",
             "video-rotate": "no", "keep-open": "yes", "ytdl": "no", "load-scripts": "no", "config": "no",
+            "sub-use-margins": "no", "sub-ass-force-margins": "no",
             "cache": "yes", "demuxer-max-bytes": "64MiB", "demuxer-max-back-bytes": "16MiB",
             "slang": "ru,uk,en", "alang": "ru,uk,en",
         ]
@@ -195,6 +198,8 @@ private final class Core: @unchecked Sendable {
         mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "eof-reached", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "track-list/count", MPV_FORMAT_INT64)
+        mpv_observe_property(mpv, 0, "dwidth", MPV_FORMAT_INT64)
+        mpv_observe_property(mpv, 0, "dheight", MPV_FORMAT_INT64)
         mpv_set_wakeup_callback(mpv, { context in
             guard let context else { return }
             let core = Unmanaged<Core>.fromOpaque(context).takeUnretainedValue()
@@ -263,6 +268,10 @@ private final class Core: @unchecked Sendable {
         case "paused-for-cache": report(.buffering(flag))
         case "eof-reached": if flag { report(.finished) }
         case "track-list/count": readTracks()
+        case "dwidth", "dheight":
+            if let width = string("dwidth").flatMap({ Double($0) }), let height = string("dheight").flatMap({ Double($0) }), width > 0, height > 0 {
+                report(.size(CGSize(width: width, height: height)))
+            }
         default: break
         }
     }
@@ -282,7 +291,7 @@ private final class Core: @unchecked Sendable {
 }
 
 /// Слой, в который рисует mpv.
-private final class FilmLayer: CAMetalLayer {
+final class FilmLayer: CAMetalLayer {
     /// MoltenVK на миг ставит размер 1×1, и картинка мигает.
     override var drawableSize: CGSize {
         get { super.drawableSize }
@@ -290,29 +299,50 @@ private final class FilmLayer: CAMetalLayer {
     }
 }
 
-private struct FilmSurface: UIViewRepresentable {
+/// MPV узнаёт размер экрана только при запуске, и после поворота рисовал бы под прежний.
+/// Поэтому он всегда рисует в один и тот же квадрат, а поворот, растягивание и обрезку делает iPhone, двигая слой.
+struct FilmSurface: UIViewRepresentable {
+    let video: CGSize
+    let fills: Bool
     let ready: (CAMetalLayer) -> Void
 
     final class Surface: UIView {
         let film = FilmLayer()
         var ready: ((CAMetalLayer) -> Void)?
+        var video = CGSize(width: 16, height: 9)
+        var fills = false
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            guard let screen = window?.screen, bounds.width > 1 else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            film.frame = bounds
-            film.contentsScale = window?.screen.nativeScale ?? 2
-            film.drawableSize = CGSize(width: bounds.width * film.contentsScale, height: bounds.height * film.contentsScale)
+            if ready != nil {
+                let side = max(screen.nativeBounds.width, screen.nativeBounds.height)
+                film.contentsScale = screen.nativeScale
+                film.bounds = CGRect(x: 0, y: 0, width: side / screen.nativeScale, height: side / screen.nativeScale)
+                film.drawableSize = CGSize(width: side, height: side)
+            }
+            place()
             CATransaction.commit()
-            // Запускаем, когда размер уже известен.
-            if window != nil, bounds.width > 1, let ready { self.ready = nil; ready(film) }
+            if let ready { self.ready = nil; ready(film) }
+        }
+
+        func place() {
+            let side = film.bounds.width, shape = video.width / video.height
+            guard side > 0, shape.isFinite, shape > 0 else { return }
+            let picture = shape >= 1 ? CGSize(width: side, height: side / shape) : CGSize(width: side * shape, height: side)
+            let across = bounds.width / picture.width, down = bounds.height / picture.height
+            let scale = fills ? max(across, down) : min(across, down)
+            film.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            film.transform = CATransform3DMakeScale(scale, scale, 1)
         }
     }
 
     func makeUIView(context: Context) -> Surface {
         let view = Surface()
         view.backgroundColor = .black
+        view.clipsToBounds = true
         view.film.framebufferOnly = true
         view.film.backgroundColor = UIColor.black.cgColor
         view.layer.addSublayer(view.film)
@@ -320,122 +350,10 @@ private struct FilmSurface: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: Surface, context: Context) {}
-}
-
-struct FilmView: View {
-    @Environment(Session.self) private var session
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var phase
-    let film: FileOpener.Film
-    @State private var engine = MPVEngine()
-    @State private var controls = true
-    @State private var dragged: Double?
-    @State private var speed = 1.0
-    @State private var touched = Date.now
-
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            FilmSurface { engine.start(film, client: session.client, layer: $0) }.ignoresSafeArea()
-                .accessibilityIdentifier("film")
-            Color.clear.contentShape(.rect).ignoresSafeArea()
-                .onTapGesture { controls.toggle(); touched = .now }
-            if let problem = engine.problem {
-                VStack(spacing: 16) {
-                    Text(problem).foregroundStyle(.white)
-                    Button("Скачать файл") { dismiss(); session.opener.send([film.item]) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
-                }
-            } else if engine.buffering { ProgressView().controlSize(.large).tint(.white).allowsHitTesting(false) }
-            if controls || engine.problem != nil { panel.transition(.opacity) }
-        }
-        .animation(.easeOut(duration: 0.2), value: controls)
-        .statusBarHidden(!controls)
-        .persistentSystemOverlays(controls ? .automatic : .hidden)
-        .environment(\.colorScheme, .dark)
-        .onChange(of: phase) { _, new in
-            if new == .background { engine.setVisible(false) } else if new == .active { engine.setVisible(true) }
-        }
-        .onChange(of: engine.paused, initial: true) { _, paused in UIApplication.shared.isIdleTimerDisabled = !paused }
-        // Кнопки сами прячутся, пока видео идёт.
-        .task(id: touched) {
-            try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled, !engine.paused, dragged == nil { controls = false }
-        }
-        .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
-            engine.stop(film)
-        }
-    }
-
-    private var panel: some View {
-        VStack {
-            HStack(spacing: 12) {
-                button("Закрыть", "xmark") { dismiss() }
-                Text(film.item.name).font(.headline).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 8)
-                menu
-            }
-            Spacer()
-            HStack(spacing: 44) {
-                button("Назад на 15 секунд", "gobackward.15", size: 30) { engine.skip(-15) }
-                button(engine.paused ? "Играть" : "Пауза", engine.paused ? "play.fill" : "pause.fill", size: 44) { engine.toggle() }
-                button("Вперёд на 15 секунд", "goforward.15", size: 30) { engine.skip(15) }
-            }
-            Spacer()
-            VStack(spacing: 6) {
-                Slider(value: Binding(get: { dragged ?? min(engine.time, max(engine.duration, 1)) }, set: { dragged = $0 }), in: 0...max(engine.duration, 1)) { editing in
-                    touched = .now
-                    if !editing, let target = dragged {
-                        engine.seek(to: target)
-                        dragged = nil
-                    }
-                }
-                HStack {
-                    Text(Self.clock(dragged ?? engine.time)).accessibilityIdentifier("film-time")
-                    Spacer()
-                    Text(Self.clock(engine.duration))
-                }
-                .font(.footnote.monospacedDigit())
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 20).padding(.vertical, 12)
-        .background(Color.black.opacity(0.35).ignoresSafeArea().allowsHitTesting(false))
-    }
-
-    private var menu: some View {
-        Menu("Звук и субтитры", systemImage: "ellipsis.circle") {
-            let sounds = engine.tracks.filter { $0.kind == "audio" }, texts = engine.tracks.filter { $0.kind == "sub" }
-            if sounds.count > 1 {
-                Menu("Озвучка", systemImage: "waveform") { ForEach(sounds) { track in choice(track.title, engine.audio == track.id) { engine.choose(track) } } }
-            }
-            if !texts.isEmpty {
-                Menu("Субтитры", systemImage: "captions.bubble") {
-                    choice("Выключены", engine.subtitles == 0) { engine.hideSubtitles() }
-                    ForEach(texts) { track in choice(track.title, engine.subtitles == track.id) { engine.choose(track) } }
-                }
-            }
-            Menu("Скорость", systemImage: "gauge.with.dots.needle.67percent") {
-                ForEach([0.5, 0.75, 1, 1.25, 1.5, 2], id: \.self) { value in choice("\(value.formatted())×", speed == value) { speed = value; engine.setSpeed(value) } }
-            }
-        }
-        .labelStyle(.iconOnly).font(.title2).frame(width: 44, height: 44)
-    }
-
-    private func choice(_ title: String, _ on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { if on { Label(title, systemImage: "checkmark") } else { Text(title) } }
-    }
-
-    private func button(_ title: String, _ symbol: String, size: CGFloat = 20, action: @escaping () -> Void) -> some View {
-        Button { touched = .now; action() } label: {
-            Image(systemName: symbol).font(.system(size: size, weight: .semibold)).frame(width: max(44, size + 16), height: max(44, size + 16)).contentShape(.rect)
-        }
-        .accessibilityLabel(title)
-    }
-
-    private static func clock(_ seconds: Double) -> String {
-        let all = Int(max(0, seconds.isFinite ? seconds : 0))
-        return all >= 3600 ? String(format: "%d:%02d:%02d", all / 3600, all / 60 % 60, all % 60) : String(format: "%d:%02d", all / 60, all % 60)
+    func updateUIView(_ view: Surface, context: Context) {
+        guard view.video != video || view.fills != fills else { return }
+        view.video = video
+        view.fills = fills
+        view.place()
     }
 }

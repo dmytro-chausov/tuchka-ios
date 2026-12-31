@@ -258,7 +258,7 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["clip.mp4"].tap()
         sleep(12)
         snap("40-video")
-        if !app.buttons["Пауза"].exists, !app.buttons["Pause"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() }
+        if !app.buttons["Пауза"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() }
         sleep(1)
         let texts = app.staticTexts.allElementsBoundByIndex.map(\.label)
         snap("41-video-controls")
@@ -267,7 +267,7 @@ final class JourneyTests: XCTestCase {
     }
 
     /// Папки для «Фото» и «Что занимает место»
-    func test10PhotoFoldersAndSpace() {
+    func test12PhotoFoldersAndSpace() {
         let app = signedIn()
         app.tabBars.buttons["Фото"].tap()
         app.buttons["Папки"].firstMatch.tap()
@@ -291,6 +291,53 @@ final class JourneyTests: XCTestCase {
         sleep(8)
         snap("53-copies")
         XCTAssertFalse(app.buttons["Найти копии"].exists, "Поиск копий не закончился")
+    }
+
+    /// Карта со многими снимками и испорченными координатами
+    func test10Map() {
+        let app = signedIn()
+        app.tabBars.buttons["Фото"].tap()
+        app.buttons["Карта"].tap()
+        sleep(15)
+        snap("60-map-many")
+        app.maps.firstMatch.doubleTap()
+        sleep(4)
+        snap("61-map-closer")
+        XCTAssertEqual(app.state, .runningForeground, "Карта уронила приложение")
+        XCTAssertTrue(app.maps.firstMatch.exists)
+    }
+
+    /// Поворот: видео и фото видны целиком
+    func test11Rotation() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
+        app.staticTexts["Работа"].tap()
+        XCTAssertTrue(app.staticTexts["film.mkv"].waitForExistence(timeout: 20))
+        app.staticTexts["film.mkv"].tap()
+        sleep(8)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(4)
+        snap("70-mkv-landscape")
+        if !app.buttons["Закрыть"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap() }
+        if app.buttons["На весь экран"].waitForExistence(timeout: 3) {
+            app.buttons["На весь экран"].tap()
+            sleep(2)
+            snap("71-mkv-filled")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        snap("72-mkv-portrait")
+        if !app.buttons["Закрыть"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap() }
+        app.buttons["Закрыть"].tap()
+        sleep(2)
+        app.staticTexts["clip.mp4"].tap()
+        sleep(8)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(4)
+        if !app.buttons["Закрыть"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap() }
+        sleep(1)
+        snap("73-mp4-landscape")
+        XCUIDevice.shared.orientation = .portrait
     }
 
     /// MKV играет в MPV прямо с сервера, второй раз продолжается с того же места

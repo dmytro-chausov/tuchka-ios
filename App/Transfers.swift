@@ -129,19 +129,31 @@ final class FileOpener {
         if QLPreviewController.canPreview(url as NSURL) { preview = url } else { share = SharedURL(url: url) }
     }
 
-    /// Видео, открытое в MPV.
+    /// Открытое видео.
     var film: Film?
+    /// Видео в окошке поверх других программ.
+    @ObservationIgnored var floating: AppleEngine?
 
     struct Film: Identifiable {
         let item: RemoteItem
         /// Готовая копия на телефоне; nil — читаем с сервера.
         let file: URL?
+        /// Уже играющее видео, которое вернулось из окошка поверх других программ.
+        var playing: AppleEngine?
+        var usesMPV = false
         var id: String { item.id }
     }
 
     func open(_ item: RemoteItem) {
-        if MPVEngine.plays(item) || player.canStream(item) { willPlay() }
-        if MPVEngine.plays(item) { return film = Film(item: item, file: ready(item)) }
+        if MPVEngine.plays(item) || AppleEngine.plays(item) || player.canStream(item) { willPlay() }
+        floating?.stop()
+        floating = nil
+        if MPVEngine.plays(item) { return film = Film(item: item, file: ready(item), usesMPV: true) }
+        if AppleEngine.plays(item) {
+            // Подтверждённый вручную сертификат проигрыватель Apple не примет, а MPV читает файл через нас.
+            let file = ready(item)
+            return film = Film(item: item, file: file, usesMPV: file == nil && client.account.trustedCertificate != nil)
+        }
         if ready(item) == nil, player.canStream(item) { stream(item) } else { load([item]) { [weak self] in self?.show($0[0]) } }
     }
 

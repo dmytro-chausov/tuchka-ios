@@ -14,6 +14,11 @@ public struct PlacedPhoto: Sendable, Identifiable, Hashable {
     public let latitude: Double
     public let longitude: Double
     public var id: String { item.id }
+
+    /// Сервер передаёт координаты из файла как есть. Бывают невозможные, от них карта падает, а 0 и 0 камера пишет, когда места не знает.
+    static func isRealPlace(_ latitude: Double, _ longitude: Double) -> Bool {
+        abs(latitude) <= 85 && abs(longitude) <= 180 && !(latitude == 0 && longitude == 0)
+    }
 }
 
 extension CloudClient {
@@ -77,6 +82,7 @@ extension CloudClient {
             let new = entries.filter { seen.insert($0.href).inserted }
             await found(new.compactMap { entry in
                 guard let latitude = Double(entry.values["latitude"] ?? ""), let longitude = Double(entry.values["longitude"] ?? ""),
+                      PlacedPhoto.isRealPlace(latitude, longitude),
                       let item = MultiStatusParser.makeItem(entry, rootPath: davRootPath) else { return nil }
                 return PlacedPhoto(item: item, latitude: latitude, longitude: longitude)
             })

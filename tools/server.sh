@@ -23,6 +23,10 @@ work=$(php -r 'echo rawurlencode("Работа");')
 for n in 1 2 3; do printf 'Отчёт %s\n' "$n" | dav -T - "$root/$work/report-$n.txt"; done
 # Снимок с местом съёмки для карты; место сервер читает в фоновой задаче
 dav -T tools/dublin.jpg "$root/Photos/dublin.jpg" 2>/dev/null || dav -T "$GITHUB_WORKSPACE/tools/dublin.jpg" "$root/Photos/dublin.jpg"
+# Снимки с местами по всему миру и с испорченными координатами
+dav -X MKCOL "$root/Geo"
+(cd "${GITHUB_WORKSPACE:-.}/tools/geo" && for f in *.jpg; do dav -T "$f" "$root/Geo/$f"; done)
 for _ in 1 2; do php -d memory_limit=1G cron.php || true; done
 dav -T "${GITHUB_WORKSPACE:-.}/tools/film.mkv" "$root/$work/film.mkv"
 dav -T "${GITHUB_WORKSPACE:-.}/tools/clip.mp4" "$root/$work/clip.mp4"
+printf "1\n00:00:00,000 --> 00:01:00,000\nСубтитры рядом с фильмом\n" | dav -T - "$root/$work/film.srt"
