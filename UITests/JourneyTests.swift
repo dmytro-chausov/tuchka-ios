@@ -64,7 +64,10 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["report-1.txt"].tap()
         sleep(4)
         snap("12-preview")
-        tapFirst([app.buttons["Готово"], app.buttons["Done"], app.navigationBars.buttons.firstMatch], "закрыть просмотр")
+        let bar = app.navigationBars.buttons
+        tapFirst([app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"], app.buttons["Готово"], app.buttons["Закрыть"], app.buttons["Done"], app.buttons["Close"],
+                  bar.element(boundBy: max(0, bar.count - 1))], "закрыть просмотр")
+        XCTAssertTrue(app.staticTexts["report-2.txt"].waitForExistence(timeout: 10), "Просмотр не закрылся")
 
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Photos"].waitForExistence(timeout: 10))
