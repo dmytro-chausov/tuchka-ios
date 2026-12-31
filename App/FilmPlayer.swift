@@ -333,7 +333,7 @@ struct FilmSurface: UIViewRepresentable {
             guard side > 0, shape.isFinite, shape > 0 else { return }
             let picture = shape >= 1 ? CGSize(width: side, height: side / shape) : CGSize(width: side * shape, height: side)
             let across = bounds.width / picture.width, down = bounds.height / picture.height
-            let scale = fills ? max(across, down) : min(across, down)
+            let scale = fills && bounds.width > bounds.height ? max(across, down) : min(across, down)
             film.position = CGPoint(x: bounds.midX, y: bounds.midY)
             film.transform = CATransform3DMakeScale(scale, scale, 1)
         }

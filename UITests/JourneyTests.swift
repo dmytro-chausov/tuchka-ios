@@ -275,6 +275,7 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Photos"].waitForExistence(timeout: 20))
         app.staticTexts["Photos"].tap()
         sleep(2)
+        snap("49-picker")
         app.buttons["Добавить эту папку"].tap()
         XCTAssertTrue(app.staticTexts["Photos"].waitForExistence(timeout: 10))
         snap("50-photo-folders")
@@ -307,6 +308,8 @@ final class JourneyTests: XCTestCase {
         snap("81-files")
         if files.tabBars.buttons.count > 0 { files.tabBars.buttons.element(boundBy: files.tabBars.buttons.count - 1).tap() }
         sleep(3)
+        if files.navigationBars.buttons["BackButton"].exists { files.navigationBars.buttons["BackButton"].tap(); sleep(2) }
+        else if files.navigationBars["On My iPhone"].exists { files.navigationBars.buttons.firstMatch.tap(); sleep(2) }
         snap("82-files-places")
         let place = files.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Nextcloud' OR label CONTAINS 'Мои файлы'")).firstMatch
         XCTAssertTrue(place.waitForExistence(timeout: 10), "Сервера нет в «Файлах»")
@@ -352,7 +355,7 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["Работа"].tap()
         XCTAssertTrue(app.staticTexts["film.mkv"].waitForExistence(timeout: 20))
         app.staticTexts["film.mkv"].tap()
-        sleep(8)
+        sleep(20)
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(4)
         snap("70-mkv-landscape")

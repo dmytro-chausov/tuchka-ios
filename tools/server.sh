@@ -30,3 +30,4 @@ for _ in 1 2; do php -d memory_limit=1G cron.php || true; done
 dav -T "${GITHUB_WORKSPACE:-.}/tools/film.mkv" "$root/$work/film.mkv"
 dav -T "${GITHUB_WORKSPACE:-.}/tools/clip.mp4" "$root/$work/clip.mp4"
 printf "1\n00:00:00,000 --> 00:01:00,000\nСубтитры рядом с фильмом\n" | dav -T - "$root/$work/film.srt"
+dav -T "${GITHUB_WORKSPACE:-.}/tools/song.mp3" "$root/$(php -r 'echo rawurlencode("Музыка");')/song.mp3"

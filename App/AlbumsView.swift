@@ -211,7 +211,7 @@ struct PhotoMap: View {
         Map(position: $camera) {
             ForEach(groups) { group in
                 Annotation("", coordinate: group.place) {
-                    Button { if group.photos.count == 1 { session.opener.open(group.photos[0].item) } else { self.group = group } } label: { Pin(group: group) }
+                    Button { if group.photos.count == 1 { session.opener.open(group.photos[0].item) } else { self.group = group } } label: { Pin(group: group, client: session.client) }
                         .buttonStyle(.plain)
                 }
             }
@@ -275,8 +275,9 @@ struct PhotoMap: View {
     }
 
     private struct Pin: View {
-        @Environment(Session.self) private var session
+        // Не через окружение: карта измеряет метки ещё до того, как передаст его, и приложение падало.
         let group: Group
+        let client: CloudClient
         @State private var image: UIImage?
 
         var body: some View {
@@ -293,7 +294,7 @@ struct PhotoMap: View {
                 }
                 .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                 .accessibilityLabel(plural(group.photos.count, "снимок", "снимка", "снимков"))
-                .task(id: group.photos[0].id) { image = await Thumbnails.shared.image(for: group.photos[0].item, client: session.client) }
+                .task(id: group.photos[0].id) { image = await Thumbnails.shared.image(for: group.photos[0].item, client: client) }
         }
     }
 }
