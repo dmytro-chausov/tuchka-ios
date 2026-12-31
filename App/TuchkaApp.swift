@@ -115,6 +115,7 @@ private struct SessionPresentations: ViewModifier {
                 }
             }
             .fullScreenCover(item: $opener.film) { FilmView(film: $0) }
+            .fullScreenCover(item: $opener.photo) { PhotoViewer(show: $0) }
             .fullScreenCover(item: $documents.current, onDismiss: session.touch) { EditorView(document: $0) }
             .overlay {
                 if let name = opener.loadingName {

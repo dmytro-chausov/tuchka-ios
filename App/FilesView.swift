@@ -172,7 +172,7 @@ struct FolderView: View {
             }
             ForEach(items) { item in
                 Group {
-                    if selection == nil { ItemRow(item: item, push: push) } else { SelectableRow(item: item, selection: $selection) }
+                    if selection == nil { ItemRow(item: item, push: push, among: { items }) } else { SelectableRow(item: item, selection: $selection) }
                 }
                 .listRowSeparator(item.id == items.first?.id ? .hidden : .automatic, edges: .top)
             }
@@ -444,6 +444,8 @@ struct ItemRow: View {
     let item: RemoteItem
     let push: (FilesRoute) -> Void
     var showsPlace = false
+    /// Соседи по папке: фото листаются.
+    var among: () -> [RemoteItem] = { [] }
     @State private var renaming = false
     @State private var newName = ""
     @State private var deleting = false
@@ -454,7 +456,7 @@ struct ItemRow: View {
             Button {
                 if item.isFolder { push(session.hidden.covers(item.path) ? .hidden(item.path) : .folder(item.path)) }
                 else if session.documents.opensInEditor(item) { session.documents.open(item) }
-                else { session.opener.open(item) }
+                else { session.opener.open(item, among: among()) }
             } label: {
                 ItemLabel(item: item, showsPlace: showsPlace)
                 .frame(minHeight: 46)

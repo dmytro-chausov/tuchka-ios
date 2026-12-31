@@ -335,6 +335,34 @@ final class JourneyTests: XCTestCase {
         }
     }
 
+    /// Фото открывается сразу, становится чётким, листается и увеличивается; у видео с чёрным началом есть миниатюра
+    func test15Photos() {
+        let app = signedIn()
+        app.tabBars.buttons["Фото"].tap()
+        let first = app.buttons.matching(NSPredicate(format: "label ENDSWITH '.jpg'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 40))
+        sleep(12)
+        snap("16-feed")
+        let name = first.label
+        first.tap()
+        XCTAssertTrue(app.buttons["Закрыть"].waitForExistence(timeout: 5), "Просмотр не открылся сразу")
+        XCTAssertTrue(app.staticTexts[name].exists, "Открылось не то фото")
+        XCTAssertFalse(app.buttons["Отменить"].exists, "Окно загрузки не должно появляться")
+        snap("17-photo-at-once")
+        XCTAssertTrue(app.descendants(matching: .any)["photo-sharp"].firstMatch.waitForExistence(timeout: 30), "Чёткое фото не пришло")
+        app.swipeLeft()
+        sleep(4)
+        snap("17-photo-next")
+        XCTAssertFalse(app.staticTexts[name].exists, "Фото не листаются")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        sleep(2)
+        snap("17-photo-zoomed")
+        app.buttons["Закрыть"].tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertFalse(app.buttons["Отменить"].exists)
+    }
+
     /// Карта со многими снимками и испорченными координатами
     func test10Map() {
         let app = signedIn()

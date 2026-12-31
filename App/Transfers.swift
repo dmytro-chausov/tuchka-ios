@@ -144,7 +144,40 @@ final class FileOpener {
         var id: String { item.id }
     }
 
-    func open(_ item: RemoteItem) {
+    /// Открытое фото и соседние, которые можно листать.
+    var photo: PhotoShow?
+
+    struct PhotoShow: Identifiable {
+        let id = UUID()
+        let items: [RemoteItem]
+        let start: RemoteItem
+    }
+
+    /// Анимацию и рисунки из линий свой просмотр не умеет, их показывает iPhone.
+    private static func isPhoto(_ item: RemoteItem) -> Bool {
+        item.contentType.hasPrefix("image/") && !item.contentType.contains("gif") && !item.contentType.contains("svg")
+    }
+
+    func isReady(_ item: RemoteItem) -> Bool { ready(item) != nil }
+
+    /// Файл целиком, с сервера или с телефона.
+    func original(_ item: RemoteItem, progress: ProgressHandler? = nil) async throws -> URL {
+        if let url = ready(item) { return url }
+        do {
+            try await client.download(item.path, to: place(item), progress: progress)
+            return place(item)
+        } catch let error as URLError where error.code != .cancelled {
+            // Связи нет, но на телефоне может лежать прежняя версия.
+            guard let old = offline.file(for: item, anyVersion: true) else { throw error }
+            return old
+        }
+    }
+
+    func open(_ item: RemoteItem, among list: [RemoteItem] = []) {
+        if Self.isPhoto(item) {
+            let photos = list.filter(Self.isPhoto)
+            return photo = PhotoShow(items: photos.contains { $0.id == item.id } ? photos : [item], start: item)
+        }
         if MPVEngine.plays(item) || AppleEngine.plays(item) || player.canStream(item) { willPlay() }
         floating?.stop()
         floating = nil
@@ -164,6 +197,8 @@ final class FileOpener {
         task = Task {
             let banner = Task {
                 try await Task.sleep(for: .milliseconds(500))
+                // Сон мог кончиться вместе с работой: без проверки окно оставалось бы навсегда.
+                try Task.checkCancellation()
                 loadingName = item.name
             }
             // Не вышло сыграть с сервера: скачиваем и открываем как обычный файл, там же покажется и ошибка связи.
@@ -199,19 +234,11 @@ final class FileOpener {
     private func load(_ items: [RemoteItem], then finish: @escaping ([URL]) -> Void) {
         let found = items.compactMap(ready)
         if found.count == items.count { return finish(found) }
-        start(named: items.count == 1 ? items[0].name : plural(items.count, "файл", "файла", "файлов")) { [client, weak self] progress in
+        start(named: items.count == 1 ? items[0].name : plural(items.count, "файл", "файла", "файлов")) { [weak self] progress in
             var urls: [URL] = []
             for item in items {
                 guard let self else { throw CancellationError() }
-                if let url = self.ready(item) { urls.append(url); continue }
-                do {
-                    try await client.download(item.path, to: self.place(item), progress: progress)
-                    urls.append(self.place(item))
-                } catch let error as URLError where error.code != .cancelled {
-                    // Связи нет, но на телефоне может лежать прежняя версия.
-                    guard let old = self.offline.file(for: item, anyVersion: true) else { throw error }
-                    urls.append(old)
-                }
+                urls.append(try await self.original(item, progress: progress))
             }
             return urls
         } then: { finish($0) }
@@ -225,6 +252,7 @@ final class FileOpener {
             // Маленький файл приходит быстрее, чем успело бы мелькнуть окно.
             let banner = Task {
                 try await Task.sleep(for: .milliseconds(300))
+                try Task.checkCancellation()
                 loadingName = name
             }
             defer { banner.cancel() }
@@ -247,7 +275,9 @@ actor Thumbnails {
     init() { memory.countLimit = 400 }
 
     func image(for item: RemoteItem, client: CloudClient) async -> UIImage? {
-        let key = client.account.id + item.id + item.etag
+        let isVideo = item.contentType.hasPrefix("video/")
+        // «-2»: у видео раньше сохранялся и чёрный кадр.
+        let key = client.account.id + item.id + item.etag + (isVideo ? "-2" : "")
         if let image = memory.object(forKey: key as NSString) { return image }
         let url = Cache.url("previews", key)
         var data = try? Data(contentsOf: url)
@@ -258,10 +288,13 @@ actor Thumbnails {
             guard !Task.isCancelled else { return nil }
             // Сервер мог пообещать миниатюру и не сделать её, а для HEIC и видео часто и не обещает.
             if item.hasPreview { data = try? await client.preview(fileID: item.fileID, size: 400) }
-            if data.flatMap(UIImage.init(data:)) == nil { data = await Self.make(item, client) }
+            let ready = data.flatMap(UIImage.init(data:))
+            // Видео часто начинается с чёрного: тогда ищем кадр дальше.
+            if ready == nil || (isVideo && ready!.isDark) { data = await Self.make(item, client) ?? data }
             if let data { Cache.write(data, to: url) }
         }
         guard let data, let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
+        if isVideo, image.isDark { return nil }
         memory.setObject(image, forKey: key as NSString)
         return image
     }
@@ -276,8 +309,15 @@ actor Thumbnails {
             let generator = AVAssetImageGenerator(asset: asset)
             generator.appliesPreferredTrackTransform = true
             generator.maximumSize = CGSize(width: 400, height: 400)
-            guard let frame = try? await generator.image(at: CMTime(seconds: 1, preferredTimescale: 600)).image else { return nil }
-            return UIImage(cgImage: frame).jpegData(compressionQuality: 0.8)
+            var times = [1.0]
+            if let length = try? await asset.load(.duration).seconds, length.isFinite, length > 2 { times += [length * 0.25, length * 0.5] }
+            var last: UIImage?
+            for time in times {
+                guard !Task.isCancelled, let frame = try? await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image else { continue }
+                last = UIImage(cgImage: frame)
+                if last?.isDark == false { break }
+            }
+            return last?.jpegData(compressionQuality: 0.8)
         }
         guard item.contentType.hasPrefix("image/"), item.size < 15_000_000 else { return nil }
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -286,5 +326,20 @@ actor Thumbnails {
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
                        kCGImageSourceThumbnailMaxPixelSize: 400] as CFDictionary
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.8) }
+    }
+}
+
+extension UIImage {
+    /// Почти весь чёрный.
+    var isDark: Bool {
+        guard let cgImage else { return false }
+        var dots = [UInt8](repeating: 0, count: 256)
+        let drawn = dots.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 16,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+            return true
+        }
+        return drawn && dots.max()! < 24
     }
 }

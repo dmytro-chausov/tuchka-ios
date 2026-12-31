@@ -96,6 +96,7 @@ final class AppModel {
             session.opener.preview = nil
             session.opener.player.close()
             session.opener.film = nil
+            session.opener.photo = nil
             session.opener.floating?.stop()
             session.opener.floating = nil
         }

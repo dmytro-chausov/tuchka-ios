@@ -95,7 +95,7 @@ struct AlbumView: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 2)], spacing: 2) {
                 ForEach(shown) { item in
-                    Button { session.opener.open(item) } label: { PhotoCell(item: item) }
+                    Button { session.opener.open(item, among: shown) } label: { PhotoCell(item: item) }
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send([item]) }
@@ -235,7 +235,11 @@ struct PhotoMap: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 2)], spacing: 2) {
                         ForEach(group.photos) { photo in
-                            Button { self.group = nil; session.opener.open(photo.item) } label: { PhotoCell(item: photo.item) }.buttonStyle(.plain)
+                            Button {
+                                self.group = nil
+                                // Просмотр откроется, когда этот лист уйдёт с экрана.
+                                Task { try? await Task.sleep(for: .milliseconds(600)); session.opener.open(photo.item, among: group.photos.map(\.item)) }
+                            } label: { PhotoCell(item: photo.item) }.buttonStyle(.plain)
                         }
                     }
                 }

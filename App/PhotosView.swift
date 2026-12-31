@@ -73,7 +73,7 @@ struct PhotosTab: View {
                             .font(.title3.bold()).padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 10)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 2)], spacing: 2) {
                             ForEach(month.items) { item in
-                                Button { session.opener.open(item) } label: { PhotoCell(item: item) }
+                                Button { session.opener.open(item, among: session.hidden.visible(items)) } label: { PhotoCell(item: item) }
                                     .buttonStyle(.plain)
                                     .contextMenu {
                                         Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send([item]) }
@@ -155,7 +155,7 @@ private struct OnThisDay: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 8) {
                         ForEach(items) { item in
-                            Button { session.opener.open(item) } label: {
+                            Button { session.opener.open(item, among: items) } label: {
                                 PhotoCell(item: item).frame(width: 130, height: 130).clipShape(.rect(cornerRadius: 14))
                                     .overlay(alignment: .bottomLeading) {
                                         Text(item.modified.formatted(.dateTime.year())).font(.footnote.bold()).foregroundStyle(.white).shadow(radius: 3).padding(8)
