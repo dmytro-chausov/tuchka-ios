@@ -69,7 +69,7 @@ struct SettingsTab: View {
                             Button("Отменить", role: .cancel) {}
                         } message: { Text("Файлы из папок синхронизации останутся на iPhone.") }
                 } footer: {
-                    Text("NC Sync \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nНезависимое приложение для серверов Nextcloud. Не связано с компанией Nextcloud GmbH.")
+                    Text("Nextcloud Sync \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nНеофициальное приложение для серверов Nextcloud. Не связано с компанией Nextcloud GmbH.")
                         .padding(.top, 8)
                 }
             }

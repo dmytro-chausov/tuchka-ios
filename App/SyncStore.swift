@@ -5,7 +5,7 @@ struct SyncPair: Codable, Identifiable, Hashable {
     var id = UUID()
     /// Папка на сервере.
     var remote: String
-    /// Папка в «Файлы → На iPhone → NC Sync».
+    /// Папка в «Файлы → На iPhone → Nextcloud Sync».
     var local: String
     var lastFinished: Date?
 

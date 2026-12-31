@@ -15,7 +15,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: NC Sync
+        CFBundleDisplayName: Nextcloud Sync
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru

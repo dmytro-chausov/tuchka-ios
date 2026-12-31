@@ -21,7 +21,7 @@ struct LoginView: View {
                     LinearGradient(colors: [settings.accent.top, settings.accent.bottom], startPoint: .top, endPoint: .bottom))
                     .padding(.bottom, 20)
                     .accessibilityHidden(true)
-                Text("NC Sync").font(.system(size: 40, weight: .heavy))
+                Text("Nextcloud Sync").font(.system(size: 40, weight: .heavy))
                 Text("Ваши файлы и фото на вашем сервере").font(.title3).foregroundStyle(.secondary).padding(.top, 4)
 
                 Text("Адрес сервера").font(.subheadline.weight(.semibold)).padding(.top, 44)

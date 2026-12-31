@@ -1,4 +1,4 @@
-# NC Sync
+# Nextcloud Sync (неофициальное приложение)
 
 Приложение для iPhone к вашему серверу Nextcloud: файлы, фото и папки, которые всегда одинаковы на телефоне и на сервере.
 
@@ -17,10 +17,14 @@
 
 С бесплатным Apple ID приложение нужно обновлять в AltStore раз в 7 дней.
 
+## TestFlight
+
+Actions → «TestFlight» → Run workflow. Нужны секреты репозитория `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` и запись приложения `app.tuchka.ios` в App Store Connect.
+
 ## Как собрать
 
 Mac не нужен: Actions → «iPhone» → Run workflow. Готовый файл появится в Releases.
 
 Ядро `Packages/CloudCore` собирается и на Linux: `swift test`. Проверки с настоящим сервером включаются переменными `NC_URL`, `NC_USER`, `NC_PASSWORD`.
 
-Это независимое приложение, оно не связано с Nextcloud GmbH.
+Это личный неофициальный проект, он не связан с Nextcloud GmbH.
