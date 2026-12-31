@@ -82,7 +82,12 @@ extension Int64 {
 
 func plural(_ count: Int, _ one: String, _ few: String, _ many: String) -> String {
     let tail = count % 100
-    let word = (11...14).contains(tail) ? many : switch count % 10 { case 1: one; case 2...4: few; default: many }
+    let word = switch (tail, count % 10) {
+    case (11...14, _): many
+    case (_, 1): one
+    case (_, 2...4): few
+    default: many
+    }
     return "\(count.formatted()) \(word)"
 }
 
