@@ -15,7 +15,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Тучка
+        CFBundleDisplayName: NC Sync
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru
@@ -29,9 +29,9 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
-        NSPhotoLibraryUsageDescription: "Тучка отправляет ваши новые фото и видео на ваш сервер."
+        NSPhotoLibraryUsageDescription: "Приложение отправляет ваши новые фото и видео на ваш сервер."
         NSFaceIDUsageDescription: "Face ID закрывает ваши файлы от чужих глаз."
-        NSLocalNetworkUsageDescription: "Тучка подключается к вашему серверу, он может стоять в домашней сети."
+        NSLocalNetworkUsageDescription: "Приложение подключается к вашему серверу, он может стоять в домашней сети."
         # Домашний сервер может работать без https; приложение предупреждает об этом при входе
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
     settings:
