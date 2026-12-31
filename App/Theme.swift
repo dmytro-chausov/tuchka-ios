@@ -155,14 +155,15 @@ struct StorageBar: View {
     }
 
     private var parts: [Part] {
-        guard let breakdown = storage.breakdown else { return [Part(id: "", size: storage.used, color: accent.ring)] }
+        let service = storage.service.map { [Part(id: "Служебное", size: $0, color: .gray)] } ?? []
+        guard let breakdown = storage.breakdown else { return [Part(id: "Ваши файлы", size: storage.used, color: accent.ring)] + service }
         let photos = min(breakdown.photos, storage.used)
         let videos = min(breakdown.videos, storage.used - photos)
         return [
             Part(id: "Фото", size: photos, color: accent.ring),
             Part(id: "Видео", size: videos, color: accent.second),
             Part(id: "Остальное", size: storage.used - photos - videos, color: accent.extra),
-        ]
+        ] + service
     }
 
     var body: some View {
@@ -170,7 +171,7 @@ struct StorageBar: View {
             HStack(alignment: .firstTextBaseline) {
                 number(storage.usedTitle, storage.used.bytes, .leading, .primary)
                 Spacer()
-                if let total = storage.total { number("Осталось", max(0, total - storage.used).bytes, .trailing, accent.tint) }
+                if let left = storage.left { number("Осталось", left.bytes, .trailing, accent.tint) }
             }
             GeometryReader { space in
                 let total = Double(max(storage.total ?? storage.used, 1))
@@ -189,17 +190,30 @@ struct StorageBar: View {
             .accessibilityHidden(true)
             .animation(.smooth, value: storage)
             if storage.breakdown != nil {
-                HStack(spacing: 6) {
-                    ForEach(parts) { part in
-                        HStack(spacing: 6) {
-                            Circle().fill(part.color).frame(width: 8, height: 8)
-                            Text("\(part.id) \(part.size.bytes)")
+                Group {
+                    if parts.count > 3 {
+                        // Четыре подписи в одну строку не помещаются.
+                        LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 6) {
+                            ForEach(parts) { legend($0) }
                         }
-                        if part.id != parts.last?.id { Spacer(minLength: 0) }
+                    } else {
+                        HStack(spacing: 6) {
+                            ForEach(parts) { part in
+                                legend(part)
+                                if part.id != parts.last?.id { Spacer(minLength: 0) }
+                            }
+                        }
                     }
                 }
                 .font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
+        }
+    }
+
+    private func legend(_ part: Part) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(part.color).frame(width: 8, height: 8)
+            Text("\(part.id) \(part.size.bytes)")
         }
     }
 

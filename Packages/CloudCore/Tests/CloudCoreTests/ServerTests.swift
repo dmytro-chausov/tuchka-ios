@@ -317,6 +317,15 @@ struct ServerTests {
         #expect(good)
         try await client.delete(path)
     }
+
+    /// Данные на отдельном диске, вход администратора: приложение видит размер именно этого диска.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NC2_DISK"] != nil)) func separateDisk() async throws {
+        let account = Account(server: URL(string: "http://nc2")!, loginName: "boss", userID: "boss", displayName: "")
+        let info = try await CloudClient(account: account, password: "Boss-pass-9812", userAgent: "test").userInfo()
+        let expected = Double(ProcessInfo.processInfo.environment["NC2_DISK"]!)! * 1024
+        #expect(!info.hasQuota && abs(Double(info.disk ?? 0) - expected) < 0.15 * 1_073_741_824)
+        #expect(info.disk! > info.used + info.free!)
+    }
 }
 
 private actor Collected {

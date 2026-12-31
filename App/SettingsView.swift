@@ -38,9 +38,18 @@ struct SettingsTab: View {
                         } else { Label("Поставить статус", systemImage: "face.smiling") }
                     }
                     if let storage = settings.storage {
-                        if storage.hasQuota == false, let total = storage.total {
+                        if storage.hasQuota == false, let left = storage.left {
+                            if let disk = storage.disk { LabeledContent("Диск сервера", value: disk.bytes) }
                             LabeledContent("Ваши файлы", value: storage.used.bytes)
-                            LabeledContent("Свободно на диске сервера", value: max(0, total - storage.used).bytes)
+                            if let service = storage.service {
+                                LabeledContent {
+                                    Text(service.bytes)
+                                } label: {
+                                    Text("Служебное")
+                                    Text("Корзина, прежние версии, миниатюры и запас самого диска")
+                                }
+                            }
+                            LabeledContent("Свободно", value: left.bytes)
                         } else {
                             LabeledContent("Занято", value: storage.total.map { "\(storage.used.bytes) из \($0.bytes)" } ?? storage.used.bytes)
                         }

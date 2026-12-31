@@ -66,10 +66,14 @@ public struct UserInfo: Sendable, Equatable {
     public var id: String
     public var displayName: String
     public var used: Int64
-    /// Квота, а без неё занятое вместе со свободным на диске. nil — сервер не сообщил.
+    /// Квота, а без неё размер диска или, если он неизвестен, занятое вместе со свободным. nil — сервер не сообщил.
     public var total: Int64?
     /// Место ограничено квотой, а не диском сервера.
     public var hasQuota: Bool
+    /// Свободно на диске сервера; известно, когда квоты нет.
+    public var free: Int64?
+    /// Размер всего диска. Его сервер говорит только администратору.
+    public var disk: Int64?
 }
 
 public struct StorageBreakdown: Codable, Sendable, Equatable {
