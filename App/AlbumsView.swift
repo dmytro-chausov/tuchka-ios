@@ -175,6 +175,7 @@ struct AlbumChooser: View {
 /// Снимки на карте по месту съёмки.
 struct PhotoMap: View {
     @Environment(Session.self) private var session
+    let folders: [String]
     @State private var photos: [PlacedPhoto] = []
     @State private var loaded = false
     @State private var problem: String?
@@ -237,10 +238,15 @@ struct PhotoMap: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .task {
-            guard !loaded else { return }
+        .task(id: folders) {
+            photos = []
+            loaded = false
+            problem = nil
             do {
-                try await session.client.placedPhotos { new in await MainActor.run { photos += new } }
+                for folder in MediaFeed.outermost(folders) {
+                    do { try await session.client.placedPhotos(in: folder) { new in await MainActor.run { photos += new } } }
+                    catch CloudError.notFound where !folder.isEmpty {}
+                }
                 loaded = true
             } catch { if !error.isCancellation { problem = error.russian } }
         }

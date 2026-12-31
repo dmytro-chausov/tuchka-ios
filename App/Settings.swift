@@ -39,6 +39,8 @@ final class AppSettings {
     /// Все аккаунты, в которые выполнен вход; `account` — открытый сейчас.
     var accounts: [Account] { didSet { save(accounts, "accounts") } }
     var account: Account? { didSet { save(account, "account") } }
+    /// Папки вкладки «Фото» для каждого аккаунта; нет — всё облако.
+    var photoFolders: [String: [String]] { didSet { save(photoFolders, "photoFolders") } }
     var storage: Storage? { didSet { save(storage, "storage") } }
 
     @ObservationIgnored private let store = UserDefaults.standard
@@ -60,6 +62,7 @@ final class AppSettings {
         account = current
         // В первых сборках аккаунт был один.
         accounts = read("accounts") ?? [current].compactMap { $0 }
+        photoFolders = read("photoFolders") ?? [:]
         storage = read("storage")
     }
 

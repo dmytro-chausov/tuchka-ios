@@ -251,7 +251,7 @@ struct ServerTests {
 
     @Test func activityStatusAlbumsPlaces() async throws {
         let first = try await client.activity(limit: 3)
-        #expect(first.count == 3 && first.allSatisfy { !$0.subject.isEmpty && $0.date > .distantPast })
+        #expect((1...3).contains(first.count) && first.allSatisfy { !$0.subject.isEmpty && $0.date > .distantPast })
         let next = try await client.activity(before: first.last?.id, limit: 3)
         #expect(next.allSatisfy { $0.id < first.last!.id })
         #expect(try await client.activity(before: 1, limit: 3).isEmpty)
@@ -317,6 +317,31 @@ struct ServerTests {
         }
         #expect(good)
         try await client.delete(path)
+    }
+
+    @Test func photoFoldersLargestCopies() async throws {
+        let client = self.client, root = "проба-место-\(UUID().uuidString.prefix(6))"
+        for name in ["Семья", "Семья/Лето", "Дача", "Игры"] { try await client.ensureFolder(root + "/" + name) }
+        defer { Task { try? await client.delete(root) } }
+        func put(_ data: Data, _ path: String, _ age: Double) async throws {
+            let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            try data.write(to: file)
+            _ = try await client.upload(file, to: root + "/" + path, modified: Date(timeIntervalSince1970: 1_700_000_000 - age))
+        }
+        let big = Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 31 / 7) })
+        var other = big; other[150_010] ^= 1
+        try await put(big, "Семья/a.jpg", 4)
+        try await put(big, "Дача/b.jpg", 1)
+        try await put(other, "Семья/Лето/c.jpg", 2)
+        try await put(Data([1]), "Игры/d.jpg", 3)
+        let feed = MediaFeed(client: client, folders: ["Семья", "Семья/Лето", "Дача", "нет такой"].map { root + "/" + $0 })
+        let first = try await feed.next(2), rest = try await feed.next(2)
+        #expect((first + rest).map(\.name) == ["b.jpg", "c.jpg", "a.jpg"])
+        #expect(first.count == 2)
+        let sizes = try await client.largest(limit: 20).map(\.size)
+        #expect(sizes.count > 1 && sizes == sizes.sorted(by: >))
+        let mine = try await client.copies().filter { $0.files.contains { $0.path.hasPrefix(root) } }
+        #expect(mine.count == 1 && mine.first?.files.map(\.name) == ["a.jpg", "b.jpg"] && mine.first?.extra == 300_000)
     }
 }
 

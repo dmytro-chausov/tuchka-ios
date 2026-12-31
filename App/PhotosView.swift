@@ -4,8 +4,10 @@ import SwiftUI
 struct PhotosTab: View {
     @Environment(Session.self) private var session
     @Environment(PhotoUploader.self) private var uploader
+    @Environment(AppSettings.self) private var settings
     @State private var items: [RemoteItem] = []
-    @State private var offset = 0
+    @State private var feed: MediaFeed?
+    @State private var choosingFolders = false
     @State private var complete = false
     @State private var busy = false
     @State private var problem: String?
@@ -17,6 +19,8 @@ struct PhotosTab: View {
         case timeline = "Лента", albums = "Альбомы", map = "Карта"
         var id: Self { self }
     }
+
+    private var folders: [String] { settings.photoFolders[session.account.id] ?? [] }
 
     private struct Month: Identifiable { let id: Date; var items: [RemoteItem] }
 
@@ -35,7 +39,7 @@ struct PhotosTab: View {
                 switch page {
                 case .timeline: timeline
                 case .albums: AlbumsPage()
-                case .map: PhotoMap()
+                case .map: PhotoMap(folders: folders)
                 }
             }
             .safeAreaInset(edge: .top) {
@@ -45,7 +49,15 @@ struct PhotosTab: View {
             .navigationTitle("Фото")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: PhotoAlbum.self) { AlbumView(album: $0) }
+            .toolbar {
+                if page != .albums {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Папки", systemImage: folders.isEmpty ? "folder" : "folder.fill") { choosingFolders = true }
+                    }
+                }
+            }
         }
+        .sheet(isPresented: $choosingFolders) { PhotoFolders() }
         .sheet(item: $choosingAlbum) { AlbumChooser(item: $0) }
     }
 
@@ -71,19 +83,24 @@ struct PhotosTab: View {
                         }
                     }
                     if !complete, !items.isEmpty {
-                        ProgressView().frame(maxWidth: .infinity).padding(24).onAppear { Task { await more() } }.id(offset)
+                        ProgressView().frame(maxWidth: .infinity).padding(24).onAppear { Task { await more() } }.id(items.count)
                     }
                 }
             }
             .overlay {
                 if items.isEmpty {
                     if let problem { ContentUnavailableView("Фото не загрузились", systemImage: "wifi.exclamationmark", description: Text(problem)) }
-                    else if complete { ContentUnavailableView("Пока нет фото", systemImage: "photo.on.rectangle", description: Text("Здесь появятся все фото и видео с сервера.")) }
+                    else if complete { ContentUnavailableView("Пока нет фото", systemImage: "photo.on.rectangle", description: Text(folders.isEmpty ? "Здесь появятся все фото и видео с сервера." : "В выбранных папках нет фото и видео.")) }
                     else { ProgressView() }
                 }
             }
             .refreshable { await reload() }
             .task(id: session.revision) { await reload() }
+            .onChange(of: folders) {
+                items = []
+                complete = false
+                Task { await reload() }
+            }
             .onChange(of: uploader.isRunning) { _, running in if !running, uploader.isEnabled { Task { await reload() } } }
             .sheet(isPresented: $settingsOpen) {
                 NavigationStack {
@@ -95,9 +112,13 @@ struct PhotosTab: View {
     private func reload() async {
         // Прежняя лента остаётся на экране, пока не придёт новая.
         do {
-            let page = try await session.client.media(offset: 0, limit: 200)
+            let asked = folders
+            let fresh = MediaFeed(client: session.client, folders: asked)
+            let page = try await fresh.next()
+            // Пока ждали, могли выбрать другие папки.
+            guard asked == folders else { return }
+            feed = fresh
             items = page
-            offset = page.count
             complete = page.count < 200
             problem = nil
         } catch {
@@ -106,15 +127,14 @@ struct PhotosTab: View {
     }
 
     private func more() async {
-        guard !busy, !complete else { return }
+        guard !busy, !complete, let feed else { return }
         busy = true
         defer { busy = false }
-        guard let page = try? await session.client.media(offset: offset, limit: 200) else { return }
+        guard let page = try? await feed.next(), feed === self.feed else { return }
         let known = Set(items.map(\.id))
         let new = page.filter { !known.contains($0.id) }
         items += new
-        offset += page.count
-        complete = page.count < 200 || new.isEmpty
+        complete = page.count < 200
     }
 }
 
@@ -274,6 +294,54 @@ struct PhotoUploadSettings: View {
         .navigationTitle("Автозагрузка")
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+/// Из каких папок сервера собирать вкладку «Фото».
+private struct PhotoFolders: View {
+    @Environment(Session.self) private var session
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+    @State private var adding = false
+
+    var body: some View {
+        let folders = settings.photoFolders[session.account.id] ?? []
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(folders, id: \.self) { folder in
+                        HStack(spacing: 16) {
+                            FolderIcon(accent: settings.accent)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(RemotePath.name(folder)).font(.body.weight(.semibold))
+                                if !RemotePath.parent(folder).isEmpty { Text(RemotePath.parent(folder)).font(.footnote).foregroundStyle(.secondary) }
+                            }
+                            .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Button("Убрать", systemImage: "minus.circle") { set(folders.filter { $0 != folder }) }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+                        }
+                    }
+                    Button("Добавить папку", systemImage: "plus") { adding = true }
+                } footer: {
+                    Text(folders.isEmpty
+                         ? "Сейчас видны фото и видео со всего облака. Добавьте папки, и лента с картой покажут только их."
+                         : "Лента и карта показывают фото и видео из этих папок и всего, что внутри них.")
+                }
+                if !folders.isEmpty { Section { Button("Показывать всё облако") { set([]) } } }
+            }
+            .navigationTitle("Папки с фото")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } } }
+            .sheet(isPresented: $adding) {
+                FolderPicker(title: "Папка с фото", action: "Добавить эту папку", obstacle: { folder in
+                    if folder.isEmpty { return "Откройте нужную папку." }
+                    return folders.contains(folder) ? "Эта папка уже выбрана." : nil
+                }) { set(folders + [$0]) }
+            }
+        }
+    }
+
+    private func set(_ folders: [String]) { settings.photoFolders[session.account.id] = folders.isEmpty ? nil : folders }
 }
 
 /// Какие альбомы iPhone отправлять. Ничего не выбрано — значит всё.

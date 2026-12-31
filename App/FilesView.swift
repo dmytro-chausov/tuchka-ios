@@ -10,6 +10,7 @@ enum FilesRoute: Hashable {
     case trash
     case feed
     case journal
+    case space
     /// Скрытая папка, открытая после пин-кода.
     case hidden(String)
 }
@@ -49,6 +50,7 @@ struct FilesDestination: View {
         case .collection(let kind): CollectionView(kind: kind, push: push)
         case .offline: OfflineView(push: push)
         case .trash: TrashView()
+        case .space: SpaceView(push: push)
         case .feed: FeedView()
         case .journal: JournalView()
         case .hidden: EmptyView()
@@ -320,7 +322,7 @@ private struct FileThumbnail: View {
 }
 
 /// Значок, имя и подпись файла.
-private struct ItemLabel: View {
+struct ItemLabel: View {
     @Environment(AppSettings.self) private var settings
     @Environment(OfflineStore.self) private var offline
     let item: RemoteItem

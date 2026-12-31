@@ -134,10 +134,10 @@ public final class CloudClient: Sendable {
         return try await search(where: Self.like("displayname", "%\(pattern)%"), select: Self.properties, offset: 0, limit: limit)
     }
 
-    /// Фото и видео со всего облака, новые сверху.
-    public func media(offset: Int = 0, limit: Int = 200) async throws -> [RemoteItem] {
+    /// Фото и видео из папки со всеми вложенными или со всего облака, новые сверху.
+    public func media(in folder: String = "", offset: Int = 0, limit: Int = 200) async throws -> [RemoteItem] {
         try await search(where: "<d:or>\(Self.like("getcontenttype", "image/%"))\(Self.like("getcontenttype", "video/%"))</d:or>",
-                         select: Self.properties, offset: offset, limit: limit)
+                         select: Self.properties, in: folder, offset: offset, limit: limit)
     }
 
     /// Готовой разбивки по типам у сервера нет, поэтому складываем размеры найденных файлов.
@@ -163,18 +163,23 @@ public final class CloudClient: Sendable {
         "<d:like><d:prop><d:\(property)/></d:prop><d:literal>\(pattern.xmlEscaped)</d:literal></d:like>"
     }
 
-    func search(where condition: String, select: String, offset: Int, limit: Int) async throws -> [RemoteItem] {
-        try await searchEntries(where: condition, select: select, offset: offset, limit: limit)
+    func search(where condition: String, select: String, in folder: String = "", order: String = "<d:getlastmodified/>",
+                offset: Int, limit: Int) async throws -> [RemoteItem] {
+        try await searchEntries(where: condition, select: select, in: folder, order: order, offset: offset, limit: limit)
             .compactMap { MultiStatusParser.makeItem($0, rootPath: davRootPath) }
     }
 
-    func searchEntries(where condition: String, select: String, offset: Int, limit: Int) async throws -> [MultiStatusParser.Entry] {
-        try MultiStatusParser.entries(try await send(request("SEARCH", url("remote.php/dav/"), headers: ["Content-Type": "text/xml"], body: """
+    /// - Parameter folder: искать только внутри неё, со всеми вложенными.
+    func searchEntries(where condition: String, select: String, in folder: String = "", order: String = "<d:getlastmodified/>",
+                       offset: Int, limit: Int) async throws -> [MultiStatusParser.Entry] {
+        // Этот адрес сервер не раскодирует: проценты вместо букв он не найдёт.
+        let scope = RemotePath.join("/files/" + account.userID, folder).xmlEscaped
+        return try MultiStatusParser.entries(try await send(request("SEARCH", url("remote.php/dav/"), headers: ["Content-Type": "text/xml"], body: """
         <?xml version="1.0"?><d:searchrequest \(Self.namespaces)><d:basicsearch>\
         <d:select>\(select)</d:select>\
-        <d:from><d:scope><d:href>/files/\(RemotePath.encode(component: account.userID))</d:href><d:depth>infinity</d:depth></d:scope></d:from>\
+        <d:from><d:scope><d:href>\(scope)</d:href><d:depth>infinity</d:depth></d:scope></d:from>\
         <d:where>\(condition)</d:where>\
-        <d:orderby><d:order><d:prop><d:getlastmodified/></d:prop><d:descending/></d:order></d:orderby>\
+        <d:orderby><d:order><d:prop>\(order)</d:prop><d:descending/></d:order></d:orderby>\
         <d:limit><d:nresults>\(limit)</d:nresults><s:firstresult xmlns:s="https://github.com/icewind1991/SearchDAV/ns">\(offset)</s:firstresult></d:limit></d:basicsearch></d:searchrequest>
         """)))
     }

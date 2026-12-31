@@ -155,7 +155,8 @@ struct FeedView: View {
         do {
             let new = try await session.client.activity()
             events = new
-            complete = new.count < 50
+            // Похожие события сервер склеивает, поэтому короткая страница ещё не конец.
+            complete = new.isEmpty
             problem = nil
         } catch CloudError.notFound {
             problem = "На этом сервере лента событий выключена."

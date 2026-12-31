@@ -69,11 +69,11 @@ extension CloudClient {
     }
 
     /// Снимки с местом съёмки. Сервер отдаёт все фото, поэтому читаем страницами и оставляем нужные.
-    public func placedPhotos(page: Int = 1000, found: @Sendable ([PlacedPhoto]) async -> Void) async throws {
+    public func placedPhotos(in folder: String = "", page: Int = 1000, found: @Sendable ([PlacedPhoto]) async -> Void) async throws {
         let select = Self.properties.replacingOccurrences(of: "</d:prop>", with: "<nc:metadata-photos-gps/></d:prop>")
         var offset = 0, seen = Set<String>()
         while true {
-            let entries = try await searchEntries(where: Self.like("getcontenttype", "image/%"), select: select, offset: offset, limit: page)
+            let entries = try await searchEntries(where: Self.like("getcontenttype", "image/%"), select: select, in: folder, offset: offset, limit: page)
             let new = entries.filter { seen.insert($0.href).inserted }
             await found(new.compactMap { entry in
                 guard let latitude = Double(entry.values["latitude"] ?? ""), let longitude = Double(entry.values["longitude"] ?? ""),

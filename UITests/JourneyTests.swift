@@ -266,6 +266,33 @@ final class JourneyTests: XCTestCase {
         XCTAssertFalse(app.tabBars.buttons["Файлы"].isHittable, "Проигрыватель не открылся")
     }
 
+    /// Папки для «Фото» и «Что занимает место»
+    func test10PhotoFoldersAndSpace() {
+        let app = signedIn()
+        app.tabBars.buttons["Фото"].tap()
+        app.buttons["Папки"].firstMatch.tap()
+        app.buttons["Добавить папку"].tap()
+        XCTAssertTrue(app.staticTexts["Photos"].waitForExistence(timeout: 20))
+        app.staticTexts["Photos"].tap()
+        sleep(2)
+        app.buttons["Добавить эту папку"].tap()
+        XCTAssertTrue(app.staticTexts["Photos"].waitForExistence(timeout: 10))
+        snap("50-photo-folders")
+        app.buttons["Готово"].tap()
+        sleep(6)
+        snap("51-photos-of-folder")
+        app.tabBars.buttons["Аккаунт"].tap()
+        for _ in 0..<4 where !(app.staticTexts["Что занимает место"].exists && app.staticTexts["Что занимает место"].isHittable) { app.swipeUp() }
+        app.staticTexts["Что занимает место"].tap()
+        sleep(5)
+        snap("52-space")
+        app.buttons["Копии"].tap()
+        app.buttons["Найти копии"].tap()
+        sleep(8)
+        snap("53-copies")
+        XCTAssertFalse(app.buttons["Найти копии"].exists, "Поиск копий не закончился")
+    }
+
     /// MKV играет в MPV прямо с сервера, второй раз продолжается с того же места
     func test9FilmMKV() {
         let app = signedIn()
