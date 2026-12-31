@@ -5,6 +5,8 @@ import SwiftUI
 enum FilesRoute: Hashable {
     case folder(String)
     case search
+    /// Скрытая папка, открытая после пин-кода.
+    case hidden(String)
 }
 
 struct FilesTab: View {
@@ -25,6 +27,7 @@ struct FilesTab: View {
                     switch route {
                     case .folder(let folder): FolderView(path: folder, push: { path.append($0) })
                     case .search: SearchView(push: { path.append($0) })
+                    case .hidden: EmptyView()
                     }
                 }
         }
@@ -113,9 +116,12 @@ struct FolderView: View {
     @State private var choosingFiles = false
     @State private var choosingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
+    @State private var kind: Documents.Kind?
+    let revealsHidden: Bool
     let push: (FilesRoute) -> Void
 
-    init(path: String, push: @escaping (FilesRoute) -> Void) {
+    init(path: String, revealsHidden: Bool = false, push: @escaping (FilesRoute) -> Void) {
+        self.revealsHidden = revealsHidden
         _model = State(initialValue: FolderModel(path: path))
         self.push = push
     }
@@ -124,7 +130,8 @@ struct FolderView: View {
 
     var body: some View {
         @Bindable var settings = settings
-        let items = model.sorted(settings.sorting)
+        let sorted = model.sorted(settings.sorting)
+        let items = revealsHidden ? sorted : session.hidden.visible(sorted)
         List {
             if isRoot, let storage = settings.storage {
                 StorageRing(storage: storage, accent: settings.accent)
@@ -159,11 +166,21 @@ struct FolderView: View {
         .navigationTitle(isRoot ? "Файлы" : RemotePath.name(model.path))
         .navigationBarTitleDisplayMode(isRoot ? .large : .inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Поиск", systemImage: "magnifyingglass") { push(.search) }
+            if !revealsHidden {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Поиск", systemImage: "magnifyingglass") { push(.search) }
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Добавить", systemImage: "plus") {
+                    if !session.documents.kinds.isEmpty {
+                        Section("Создать") {
+                            ForEach(session.documents.kinds) { item in
+                                Button(item.title, systemImage: item.symbol) { newName = item.fileName; kind = item }
+                            }
+                        }
+                        .disabled(model.folder?.canCreateInside == false)
+                    }
                     Section {
                         Button("Фото и видео", systemImage: "photo") { choosingPhotos = true }
                         Button("Файлы", systemImage: "doc") { choosingFiles = true }
@@ -179,6 +196,11 @@ struct FolderView: View {
         .alert("Новая папка", isPresented: $naming) {
             TextField("Название", text: $newName)
             Button("Создать") { create() }
+            Button("Отменить", role: .cancel) {}
+        }
+        .alert(kind?.title ?? "", isPresented: Binding(get: { kind != nil }, set: { if !$0 { kind = nil } }), presenting: kind) { kind in
+            TextField("Название", text: $newName)
+            Button("Создать") { Task { await session.documents.create(kind, named: newName, in: model.path) } }
             Button("Отменить", role: .cancel) {}
         }
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -200,6 +222,7 @@ struct FolderView: View {
 
     private func reload() async {
         await model.load(session.client)
+        session.hidden.notice(model.items)
         guard isRoot, let info = try? await session.client.userInfo() else { return }
         let old = settings.storage
         settings.storage = .init(used: info.used, total: info.total, breakdown: old?.breakdown)
@@ -211,6 +234,7 @@ struct FolderView: View {
 }
 
 struct ItemRow: View {
+    @Environment(AppModel.self) private var app
     @Environment(Session.self) private var session
     @Environment(AppSettings.self) private var settings
     let item: RemoteItem
@@ -224,7 +248,9 @@ struct ItemRow: View {
     var body: some View {
         HStack(spacing: 0) {
             Button {
-                if item.isFolder { push(.folder(item.path)) } else { session.opener.open(item) }
+                if item.isFolder { push(session.hidden.covers(item.path) ? .hidden(item.path) : .folder(item.path)) }
+                else if session.documents.opensInEditor(item) { session.documents.open(item) }
+                else { session.opener.open(item) }
             } label: {
                 HStack(spacing: 16) {
                     if item.isFolder { FolderIcon(accent: settings.accent) } else { FileIcon(kind: FileKind(name: item.name, type: item.contentType)) }
@@ -280,7 +306,7 @@ struct ItemRow: View {
                 if target == item.path || RemotePath.isInside(target, item.path) { return "Папку нельзя перенести в неё же." }
                 return nil
             }) { target in
-                session.perform { [item] in try await $0.move(item.path, to: RemotePath.join(target, item.name)) }
+                session.move(item, to: RemotePath.join(target, item.name))
             }
         }
     }
@@ -295,6 +321,10 @@ struct ItemRow: View {
     }
 
     @ViewBuilder private var actions: some View {
+        if let editor = session.documents.editor(for: item) {
+            Button("Править в \(editor.name)", systemImage: "square.and.pencil") { session.documents.open(item) }
+            if session.documents.opensInEditor(item) { Button("Быстрый просмотр", systemImage: "eye") { session.opener.open(item) } }
+        }
         if item.canShare { Button("Ссылка на сервер", systemImage: "link") { session.shareLink(for: item) } }
         if !item.isFolder { Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send(item) } }
         Button(item.isFavorite ? "Убрать из избранного" : "В избранное", systemImage: item.isFavorite ? "star.slash" : "star") { toggleFavorite() }
@@ -303,8 +333,17 @@ struct ItemRow: View {
         if item.isFolder {
             Button("Синхронизировать с iPhone", systemImage: "arrow.triangle.2.circlepath") { session.sync.add(remote: item.path) }
                 .disabled(session.sync.obstacle(for: item.path) != nil)
+            if !session.hidden.covers(item.path) {
+                Button("Скрыть", systemImage: "eye.slash") { hide() }
+            }
         }
         if item.canDelete { Button("Удалить", systemImage: "trash", role: .destructive) { deleting = true } }
+    }
+
+    private func hide() {
+        if session.sync.pairs.contains(where: { $0.remote == item.path || RemotePath.isInside($0.remote, item.path) || RemotePath.isInside(item.path, $0.remote) }) {
+            app.message = "Эта папка синхронизируется и видна в «Файлах» iPhone. Сначала уберите её на вкладке «Папки»."
+        } else { session.hidden.hide(item) }
     }
 
     private func toggleFavorite() { session.perform { [item] in try await $0.setFavorite(item.path, !item.isFavorite) } }
@@ -312,7 +351,7 @@ struct ItemRow: View {
     private func rename() {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard name != item.name, RemotePath.isSafeName(name) else { return }
-        session.perform { [item] in try await $0.move(item.path, to: RemotePath.join(RemotePath.parent(item.path), name)) }
+        session.move(item, to: RemotePath.join(RemotePath.parent(item.path), name))
     }
 }
 
@@ -352,10 +391,10 @@ struct SearchView: View {
             busy = true
             do {
                 if query.isEmpty {
-                    results = try await session.client.favorites()
+                    results = session.hidden.visible(try await session.client.favorites())
                 } else {
                     try await Task.sleep(for: .milliseconds(350))
-                    results = try await session.client.search(query)
+                    results = session.hidden.visible(try await session.client.search(query))
                 }
                 problem = nil
             } catch {
@@ -410,7 +449,8 @@ private struct PickerLevel: View {
     init(path: String) { _model = State(initialValue: FolderModel(path: path)) }
 
     var body: some View {
-        let folders = model.sorted(.name).filter(\.isFolder)
+        let all = model.sorted(.name).filter(\.isFolder)
+        let folders = session.hidden.isOpen ? all : session.hidden.visible(all)
         List(folders) { item in
             NavigationLink(value: item.path) {
                 HStack(spacing: 16) {

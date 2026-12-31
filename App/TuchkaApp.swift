@@ -76,6 +76,8 @@ struct RootView: View {
                 .environment(session.sync)
                 .environment(session.uploads)
                 .environment(session.opener)
+                .environment(session.hidden)
+                .environment(session.documents)
                 .modifier(SessionPresentations(session: session))
                 .id(session.account.id)
             } else {
@@ -94,9 +96,13 @@ private struct SessionPresentations: ViewModifier {
 
     func body(content: Content) -> some View {
         @Bindable var opener = session.opener
+        @Bindable var hidden = session.hidden
+        @Bindable var documents = session.documents
         content
             .quickLookPreview($opener.preview)
             .sheet(item: $opener.share) { ShareSheet(items: [$0.url]).presentationDetents([.medium, .large]) }
+            .sheet(item: $hidden.pending) { _ in PINSetup() }
+            .fullScreenCover(item: $documents.current, onDismiss: session.touch) { EditorView(document: $0) }
             .overlay {
                 if let name = opener.loadingName {
                     VStack(spacing: 14) {

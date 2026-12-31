@@ -163,4 +163,17 @@ struct ServerTests {
         try await client.delete(folder)
         await #expect(throws: (any Error).self) { try await e.run() }
     }
+
+    @Test func documentEditors() async throws {
+        let editors = try await client.editors()
+        let creator = try #require(editors.creators.first)
+        let path = "правка & \(UUID().uuidString.prefix(6)).\(creator.extension)"
+        let page = try await client.createDocument(path, with: creator)
+        #expect(page.absoluteString.contains("directEditing"))
+        let item = try await client.item(at: path)
+        let editor = try #require(editors.editor(for: item.contentType))
+        #expect(try await client.editingPage(path, editor: editor.id) != page)
+        await #expect(throws: CloudError.forbidden) { try await client.createDocument(path, with: creator) }
+        try await client.delete(path)
+    }
 }

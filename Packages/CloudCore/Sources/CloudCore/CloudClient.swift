@@ -378,6 +378,31 @@ public final class CloudClient: Sendable {
     }
 
     /// Отзывает пароль приложения при выходе.
+    // MARK: Редакторы документов на сервере
+
+    /// Какие редакторы подключены к серверу (ONLYOFFICE, Nextcloud Text) и что они умеют создавать.
+    public func editors() async throws -> OnlineEditors {
+        try await ocs(OnlineEditors.self, "GET", "apps/files/api/v1/directEditing")
+    }
+
+    /// Одноразовый адрес страницы редактора: вход на ней уже выполнен.
+    public func editingPage(_ path: String, editor: String) async throws -> URL {
+        try await editingURL("open", [URLQueryItem(name: "path", value: "/" + path), URLQueryItem(name: "editorId", value: editor)])
+    }
+
+    /// Создаёт пустой документ и сразу открывает его в редакторе.
+    public func createDocument(_ path: String, with creator: OnlineEditors.Creator) async throws -> URL {
+        try await editingURL("create", [URLQueryItem(name: "path", value: "/" + path), URLQueryItem(name: "editorId", value: creator.editor),
+                                        URLQueryItem(name: "creatorId", value: creator.id)])
+    }
+
+    private func editingURL(_ action: String, _ query: [URLQueryItem]) async throws -> URL {
+        struct Reply: Decodable { let url: String }
+        let reply = try await ocs(Reply.self, "POST", "apps/files/api/v1/directEditing/" + action, query: query)
+        guard let url = URL(string: reply.url) else { throw CloudError.badResponse }
+        return url
+    }
+
     public func revokeAppPassword() async throws {
         try await send(request("DELETE", url("ocs/v2.php/core/apppassword")))
     }

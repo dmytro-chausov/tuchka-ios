@@ -8,10 +8,12 @@ struct SettingsTab: View {
     @Environment(PhotoUploader.self) private var uploader
     @State private var cacheSize: Int64?
     @State private var leaving = false
+    @State private var path: [FilesRoute] = []
+    @Environment(HiddenFolders.self) private var hidden
 
     var body: some View {
         @Bindable var settings = settings
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Section {
                     HStack(spacing: 16) {
@@ -57,6 +59,7 @@ struct SettingsTab: View {
                     Toggle("Только по Wi‑Fi", isOn: $settings.wifiOnly)
                 }
                 Section {
+                    NavigationLink(value: FilesRoute.hidden("")) { Label("Скрытые папки", systemImage: "eye.slash") }
                     Toggle("Закрывать на Face ID", isOn: Binding(get: { settings.lockEnabled }, set: setLock))
                     Button { Cache.clear(); cacheSize = 0 } label: {
                         LabeledContent("Очистить скачанное для просмотра", value: cacheSize?.bytes ?? "…")
@@ -74,6 +77,14 @@ struct SettingsTab: View {
                 }
             }
             .navigationTitle("Я")
+            .navigationDestination(for: FilesRoute.self) { route in
+                if case .hidden(let folder) = route, !folder.isEmpty {
+                    if hidden.isOpen { FolderView(path: folder, revealsHidden: true, push: { path.append($0) }) }
+                } else { HiddenFoldersView(push: { path.append($0) }) }
+            }
+            // Вышли со страницы или свернули приложение: снова нужен пин-код.
+            .onChange(of: path.isEmpty) { _, empty in if empty { hidden.lock() } }
+            .onChange(of: hidden.isOpen) { _, open in if !open { path = Array(path.prefix(1)) } }
             .task { cacheSize = await Cache.size() }
         }
     }

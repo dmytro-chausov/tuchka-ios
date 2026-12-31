@@ -15,7 +15,7 @@ struct PhotosTab: View {
 
     private var months: [Month] {
         var result: [Month] = []
-        for item in items {
+        for item in session.hidden.visible(items) {
             let start = Calendar.current.dateInterval(of: .month, for: item.modified)?.start ?? item.modified
             if result.last?.id == start { result[result.count - 1].items.append(item) } else { result.append(Month(id: start, items: [item])) }
         }

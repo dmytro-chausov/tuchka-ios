@@ -60,6 +60,50 @@ final class JourneyTests: XCTestCase {
         snap("12-preview")
         tapFirst([app.buttons["Готово"], app.buttons["Done"], app.navigationBars.buttons.firstMatch], "закрыть просмотр")
 
+        // Скрытая папка
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Рецепты"].waitForExistence(timeout: 10))
+        app.staticTexts["Рецепты"].press(forDuration: 1.3)
+        tapFirst([app.buttons["Скрыть"]], "Скрыть")
+        for _ in 0..<2 {
+            XCTAssertTrue(app.buttons["1"].waitForExistence(timeout: 10))
+            sleep(1)
+            for digit in ["1", "2", "3", "4"] { app.buttons[digit].tap() }
+        }
+        sleep(2)
+        XCTAssertFalse(app.staticTexts["Рецепты"].exists, "Папка осталась на виду")
+        app.tabBars.buttons["Я"].tap()
+        for _ in 0..<4 where !app.staticTexts["Скрытые папки"].isHittable { app.swipeUp() }
+        app.staticTexts["Скрытые папки"].tap()
+        XCTAssertTrue(app.buttons["1"].waitForExistence(timeout: 10))
+        for digit in ["1", "1", "1", "1"] { app.buttons[digit].tap() }
+        sleep(2)
+        XCTAssertFalse(app.staticTexts["Рецепты"].exists, "Открылась по неверному коду")
+        snap("14-pin")
+        for digit in ["1", "2", "3", "4"] { app.buttons[digit].tap() }
+        XCTAssertTrue(app.staticTexts["Рецепты"].waitForExistence(timeout: 10))
+        snap("15-hidden")
+        app.staticTexts["Рецепты"].tap()
+        XCTAssertTrue(app.navigationBars["Рецепты"].waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertTrue(app.buttons["1"].waitForExistence(timeout: 10), "После сворачивания код не спросили")
+
+        // Документ в редакторе сервера
+        app.tabBars.buttons["Файлы"].tap()
+        app.buttons["Добавить"].tap()
+        sleep(1)
+        snap("16-create")
+        tapFirst([app.buttons["Заметка"]], "Заметка")
+        tapFirst([app.alerts.buttons["Создать"]], "Создать")
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 30))
+        sleep(12)
+        snap("17-editor")
+        app.buttons["Готово"].tap()
+        for _ in 0..<5 where !app.staticTexts["Заметка.md"].exists { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["Заметка.md"].exists, "Документа нет в списке")
+
         // Автозагрузка: включаем и сразу сворачиваем приложение, дальше фото должна отправить iOS
         app.tabBars.buttons["Фото"].tap()
         app.staticTexts["Включить автозагрузку"].tap()

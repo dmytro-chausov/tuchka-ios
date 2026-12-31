@@ -39,6 +39,7 @@ final class AppModel {
         AppSettings.shared.account = nil
         AppSettings.shared.storage = nil
         Keychain.remove(session.account.id)
+        session.hidden.forgetPIN()
         Cache.clear()
         try? await session.client.revokeAppPassword()
     }
@@ -53,6 +54,10 @@ final class AppModel {
 
     /// iOS даёт около полуминуты, чтобы закончить начатое.
     func wentToBackground() {
+        if let session, session.hidden.isOpen {
+            session.hidden.lock()
+            session.opener.preview = nil
+        }
         guard let session, session.isBusy || session.photos.isEnabled else { return }
         var id = UIBackgroundTaskIdentifier.invalid
         let finish = { @MainActor in
@@ -95,6 +100,8 @@ final class Session {
     let sync: SyncStore
     let uploads: UploadQueue
     let opener: FileOpener
+    let hidden: HiddenFolders
+    let documents: Documents
     /// Меняется после любой правки на сервере, открытые папки перечитываются.
     private(set) var revision = 0
     @ObservationIgnored private weak var app: AppModel?
@@ -108,8 +115,11 @@ final class Session {
         sync = SyncStore(client: client, folder: folder)
         uploads = UploadQueue(client: client)
         opener = FileOpener(client: client)
+        hidden = HiddenFolders(account: account.id, folder: folder)
+        documents = Documents(client: client)
         uploads.finished = { [weak self] in self?.touch() }
         uploads.failed = { [weak app] in app?.show($0) }
+        documents.failed = { [weak app] in app?.show($0) }
         opener.failed = { [weak app] in app?.show($0) }
     }
 
@@ -124,6 +134,7 @@ final class Session {
     func touch() { revision += 1 }
 
     func runAutomatic() {
+        Task { await documents.load() }
         photos.start()
         sync.startAutomatic()
     }
@@ -151,6 +162,14 @@ final class Session {
                 app?.show(error)
                 touch()
             }
+        }
+    }
+
+    /// Перенос и переименование: скрытая папка остаётся скрытой и на новом месте.
+    func move(_ item: RemoteItem, to path: String) {
+        perform { [hidden] client in
+            try await client.move(item.path, to: path)
+            if item.isFolder { await hidden.moved(item.path, to: path) }
         }
     }
 

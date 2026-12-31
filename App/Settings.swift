@@ -28,6 +28,8 @@ final class AppSettings {
     var appearance: Appearance { didSet { store.set(appearance.rawValue, forKey: "appearance") } }
     var sorting: Sorting { didSet { store.set(sorting.rawValue, forKey: "sorting") } }
     var wifiOnly: Bool { didSet { store.set(wifiOnly, forKey: "wifiOnly") } }
+    /// ONLYOFFICE в виде для компьютера: бесплатная версия даёт править только так.
+    var desktopEditor: Bool { didSet { store.set(desktopEditor, forKey: "desktopEditor") } }
     var lockEnabled: Bool { didSet { store.set(lockEnabled, forKey: "lock") } }
     var account: Account? { didSet { save(account, "account") } }
     var storage: Storage? { didSet { save(storage, "storage") } }
@@ -43,6 +45,7 @@ final class AppSettings {
         appearance = store.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
         sorting = store.string(forKey: "sorting").flatMap(Sorting.init) ?? .name
         wifiOnly = store.object(forKey: "wifiOnly") as? Bool ?? true
+        desktopEditor = store.object(forKey: "desktopEditor") as? Bool ?? true
         lockEnabled = store.bool(forKey: "lock")
         account = read("account")
         storage = read("storage")

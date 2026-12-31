@@ -9,13 +9,16 @@ final class LockScreen {
     private var window: UIWindow?
     private var locked = AppSettings.shared.lockEnabled
     private var asking = false
+    /// Открыты скрытые папки: прячем их от снимка в списке приложений, даже если замок выключен.
+    var concealsContent = false
 
     static func canAuthenticate() -> Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
 
     func phaseChanged(_ phase: ScenePhase) {
         guard AppSettings.shared.lockEnabled else {
             locked = false
-            return hide()
+            if concealsContent, phase != .active { show() } else if phase == .active { hide() }
+            return
         }
         switch phase {
         case .background:
