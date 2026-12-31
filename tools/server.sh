@@ -1,0 +1,21 @@
+#!/bin/bash
+# Временный сервер Nextcloud на http://127.0.0.1:8088 для проверки экранов
+set -euo pipefail
+command -v php >/dev/null || brew install -q php
+cd "${RUNNER_TEMP:-/tmp}"
+curl -fsSL https://download.nextcloud.com/server/releases/latest.tar.bz2 | tar xj
+cd nextcloud
+occ() { php -d memory_limit=1G occ "$@"; }
+occ maintenance:install --database sqlite --admin-user admin --admin-pass "Admin-pass-9812" >/dev/null
+occ config:system:set trusted_domains 0 --value 127.0.0.1 >/dev/null
+OC_PASS=Test-pass-9812 occ user:add --password-from-env --display-name "Дмитрий" tester
+occ user:setting tester files quota "20 GB"
+(PHP_CLI_SERVER_WORKERS=8 nohup php -d memory_limit=1G -S 127.0.0.1:8088 >/tmp/php.log 2>&1 &)
+for _ in $(seq 20); do curl -fs http://127.0.0.1:8088/status.php && break; sleep 1; done
+dav() { curl -fsS -u tester:Test-pass-9812 "$@" >/dev/null; }
+root=http://127.0.0.1:8088/remote.php/dav/files/tester
+for name in Документы Дизайн Музыка Работа Рецепты; do
+  dav -X MKCOL -G "$root/$(php -r 'echo rawurlencode($argv[1]);' "$name")"
+done
+work=$(php -r 'echo rawurlencode("Работа");')
+for n in 1 2 3; do printf 'Отчёт %s\n' "$n" | dav -T - "$root/$work/report-$n.txt"; done

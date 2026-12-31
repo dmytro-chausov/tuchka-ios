@@ -1,0 +1,54 @@
+import CloudCore
+import SwiftUI
+
+@MainActor @Observable
+final class AppSettings {
+    static let shared = AppSettings()
+
+    struct Storage: Codable, Equatable {
+        var used: Int64
+        var total: Int64?
+        var breakdown: StorageBreakdown?
+    }
+
+    enum Appearance: String, CaseIterable, Identifiable {
+        case system, light, dark
+        var id: Self { self }
+        var title: String { switch self { case .system: "Как в iPhone"; case .light: "Светлая"; case .dark: "Тёмная" } }
+        var scheme: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
+    }
+
+    enum Sorting: String, CaseIterable, Identifiable {
+        case name, modified, size
+        var id: Self { self }
+        var title: String { switch self { case .name: "По имени"; case .modified: "По дате"; case .size: "По размеру" } }
+    }
+
+    var accent: Accent { didSet { store.set(accent.rawValue, forKey: "accent") } }
+    var appearance: Appearance { didSet { store.set(appearance.rawValue, forKey: "appearance") } }
+    var sorting: Sorting { didSet { store.set(sorting.rawValue, forKey: "sorting") } }
+    var wifiOnly: Bool { didSet { store.set(wifiOnly, forKey: "wifiOnly") } }
+    var lockEnabled: Bool { didSet { store.set(lockEnabled, forKey: "lock") } }
+    var account: Account? { didSet { save(account, "account") } }
+    var storage: Storage? { didSet { save(storage, "storage") } }
+
+    @ObservationIgnored private let store = UserDefaults.standard
+
+    private init() {
+        func read<T: Decodable>(_ key: String) -> T? {
+            UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+        }
+        let store = UserDefaults.standard
+        accent = store.string(forKey: "accent").flatMap(Accent.init) ?? .emerald
+        appearance = store.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
+        sorting = store.string(forKey: "sorting").flatMap(Sorting.init) ?? .name
+        wifiOnly = store.object(forKey: "wifiOnly") as? Bool ?? true
+        lockEnabled = store.bool(forKey: "lock")
+        account = read("account")
+        storage = read("storage")
+    }
+
+    private func save(_ value: (some Encodable)?, _ key: String) {
+        store.set(value.flatMap { try? JSONEncoder().encode($0) }, forKey: key)
+    }
+}

@@ -159,7 +159,7 @@ public actor SyncEngine {
             throw CloudError.unauthorized
         } catch CloudError.maintenance {
             throw CloudError.maintenance
-        } catch let error as URLError where [.notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .timedOut].contains(error.code) {
+        } catch let error as URLError where [.cancelled, .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .timedOut].contains(error.code) {
             throw error
         } catch CloudError.changedOnServer {
             needsAnotherPass = true

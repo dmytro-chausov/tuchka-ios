@@ -1,0 +1,215 @@
+import CloudCore
+import SwiftUI
+
+struct PhotosTab: View {
+    @Environment(Session.self) private var session
+    @Environment(PhotoUploader.self) private var uploader
+    @State private var items: [RemoteItem] = []
+    @State private var offset = 0
+    @State private var complete = false
+    @State private var busy = false
+    @State private var problem: String?
+    @State private var settingsOpen = false
+
+    private struct Month: Identifiable { let id: Date; var items: [RemoteItem] }
+
+    private var months: [Month] {
+        var result: [Month] = []
+        for item in items {
+            let start = Calendar.current.dateInterval(of: .month, for: item.modified)?.start ?? item.modified
+            if result.last?.id == start { result[result.count - 1].items.append(item) } else { result.append(Month(id: start, items: [item])) }
+        }
+        return result
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    Button { settingsOpen = true } label: { UploadStatusRow() }
+                        .buttonStyle(.plain).padding(.horizontal, 20).padding(.bottom, 18)
+                    ForEach(months) { month in
+                        Text(month.id.formatted(.dateTime.month(.wide).year()).capitalizedFirst)
+                            .font(.title3.bold()).padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 10)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 2)], spacing: 2) {
+                            ForEach(month.items) { item in
+                                Button { session.opener.open(item) } label: { PhotoCell(item: item) }
+                                    .buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send(item) }
+                                        if item.canShare { Button("Ссылка на сервер", systemImage: "link") { session.shareLink(for: item) } }
+                                    }
+                            }
+                        }
+                    }
+                    if !complete, !items.isEmpty {
+                        ProgressView().frame(maxWidth: .infinity).padding(24).onAppear { Task { await more() } }.id(offset)
+                    }
+                }
+            }
+            .overlay {
+                if items.isEmpty {
+                    if let problem { ContentUnavailableView("Фото не загрузились", systemImage: "wifi.exclamationmark", description: Text(problem)) }
+                    else if complete { ContentUnavailableView("Пока нет фото", systemImage: "photo.on.rectangle", description: Text("Здесь появятся все фото и видео с сервера.")) }
+                    else { ProgressView() }
+                }
+            }
+            .refreshable { await reload() }
+            .task(id: session.revision) { await reload() }
+            .onChange(of: uploader.isRunning) { _, running in if !running, uploader.isEnabled { Task { await reload() } } }
+            .navigationTitle("Фото")
+            .sheet(isPresented: $settingsOpen) {
+                NavigationStack {
+                    PhotoUploadSettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { settingsOpen = false } } }
+                }
+            }
+        }
+    }
+
+    private func reload() async {
+        // Прежняя лента остаётся на экране, пока не придёт новая.
+        do {
+            let page = try await session.client.media(offset: 0, limit: 200)
+            items = page
+            offset = page.count
+            complete = page.count < 200
+            problem = nil
+        } catch {
+            if !error.isCancellation { problem = error.russian }
+        }
+    }
+
+    private func more() async {
+        guard !busy, !complete else { return }
+        busy = true
+        defer { busy = false }
+        guard let page = try? await session.client.media(offset: offset, limit: 200) else { return }
+        let known = Set(items.map(\.id))
+        let new = page.filter { !known.contains($0.id) }
+        items += new
+        offset += page.count
+        complete = page.count < 200 || new.isEmpty
+    }
+}
+
+private struct PhotoCell: View {
+    @Environment(Session.self) private var session
+    let item: RemoteItem
+    @State private var image: UIImage?
+
+    var body: some View {
+        Color(uiColor: .secondarySystemBackground)
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if let image { Image(uiImage: image).resizable().scaledToFill() }
+                else { Image(systemName: FileKind(name: item.name, type: item.contentType).symbol).foregroundStyle(.tertiary) }
+            }
+            .clipped()
+            .overlay(alignment: .bottomTrailing) {
+                if item.contentType.hasPrefix("video/") {
+                    Image(systemName: "play.fill").font(.caption).foregroundStyle(.white).shadow(radius: 3).padding(7)
+                }
+            }
+            .contentShape(.rect)
+            .accessibilityLabel(item.name)
+            .task(id: item.id + item.etag) {
+                if item.hasPreview { image = await Thumbnails.shared.image(for: item, client: session.client) }
+            }
+    }
+}
+
+struct UploadStatusRow: View {
+    @Environment(PhotoUploader.self) private var uploader
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Group {
+                if uploader.isRunning, uploader.remaining > 0 { ProgressRing(value: uploader.progress).frame(width: 30, height: 30) }
+                else { Image(systemName: symbol).font(.title2).foregroundStyle(uploader.isEnabled && uploader.problem == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)) }
+            }
+            .frame(width: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold))
+                Text(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 20))
+        .contentShape(.rect)
+    }
+
+    private var symbol: String {
+        if !uploader.isEnabled { return "icloud.and.arrow.up" }
+        return uploader.problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle"
+    }
+
+    private var title: String {
+        if !uploader.isEnabled { return "Включить автозагрузку" }
+        if uploader.isRunning, uploader.remaining > 0 { return "Отправляю, осталось \(uploader.remaining.formatted())" }
+        return uploader.problem == nil ? "Всё на сервере" : "Автозагрузка ждёт"
+    }
+
+    private var detail: String {
+        if !uploader.isEnabled { return "Новые фото с iPhone сами попадут на сервер" }
+        if uploader.isRunning, let name = uploader.currentName { return name }
+        if let problem = uploader.problem { return problem }
+        return "Отправлено: \(uploader.uploadedCount.formatted())"
+    }
+}
+
+struct PhotoUploadSettings: View {
+    @Environment(PhotoUploader.self) private var uploader
+    @Environment(AppSettings.self) private var settings
+    @State private var choosing = false
+
+    var body: some View {
+        @Bindable var uploader = uploader
+        @Bindable var settings = settings
+        Form {
+            Section {
+                Toggle("Автозагрузка", isOn: Binding(get: { uploader.isEnabled }, set: { if $0 { choosing = true } else { uploader.disable() } }))
+                    .confirmationDialog("Что отправлять?", isPresented: $choosing, titleVisibility: .visible) {
+                        Button("Только новые") { Task { await uploader.enable(everything: false) } }
+                        Button("Все фото с iPhone") { Task { await uploader.enable(everything: true) } }
+                        Button("Отменить", role: .cancel) {}
+                    }
+                if uploader.isEnabled {
+                    Toggle("Вместе с видео", isOn: $uploader.includesVideos)
+                }
+            } footer: {
+                Text("Фото попадают в папку «\(PhotoUploader.remoteFolder)» по годам и месяцам. С телефона и с сервера ничего не удаляется.")
+            }
+            if let problem = uploader.problem {
+                Section {
+                    Text(problem)
+                    if uploader.authorization == .denied || uploader.authorization == .restricted {
+                        Button("Открыть настройки iPhone") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                    }
+                }
+            }
+            if uploader.isEnabled {
+                Section {
+                    LabeledContent("Отправлено", value: uploader.uploadedCount.formatted())
+                    if let date = uploader.lastFinished { LabeledContent("Последняя проверка", value: date.formatted(.relative(presentation: .named))) }
+                    Button("Проверить сейчас") { uploader.start(manually: true) }.disabled(uploader.isRunning)
+                    if uploader.hasSkipped { Button("Отправить и старые фото") { uploader.uploadSkipped() } }
+                }
+            }
+            Section {
+                Toggle("Только по Wi‑Fi", isOn: $settings.wifiOnly)
+            } footer: {
+                Text("Действует и на папки. Пока приложение закрыто, iOS сама решает, когда дать ему поработать, обычно несколько раз в день. Чтобы всё ушло сразу, откройте Тучку.")
+            }
+        }
+        .navigationTitle("Автозагрузка")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}

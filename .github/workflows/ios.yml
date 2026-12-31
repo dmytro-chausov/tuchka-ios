@@ -1,0 +1,27 @@
+name: iPhone
+# Запускается вручную: Actions → iPhone → Run workflow
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка
+        run: |
+          brew install -q xcodegen
+          xcodegen
+          xcodebuild -version
+          xcodebuild -quiet -project Tuchka.xcodeproj -scheme Tuchka -configuration Release -sdk iphoneos -destination generic/platform=iOS \
+            -derivedDataPath "$RUNNER_TEMP/xcode" CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Файл для AltStore
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
+          mkdir Payload && cp -R "$RUNNER_TEMP/xcode/Build/Products/Release-iphoneos/Tuchka.app" Payload/
+          zip -qry "Tuchka-$v.ipa" Payload && ls -la *.ipa
+          # Без подписи: приложение подписывает AltStore вашим Apple ID
+          gh release create "v$v-${{ github.run_number }}" "Tuchka-$v.ipa" --title "Тучка $v, сборка ${{ github.run_number }}" --notes "Установка через AltStore."

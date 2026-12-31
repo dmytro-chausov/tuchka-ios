@@ -1,0 +1,111 @@
+import BackgroundTasks
+import QuickLook
+import SwiftUI
+
+@main
+struct TuchkaApp: App {
+    static let refreshID = "app.tuchka.ios.refresh"
+    @State private var app = AppModel()
+    @State private var settings = AppSettings.shared
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(app)
+                .environment(settings)
+                .tint(settings.accent.tint)
+                .preferredColorScheme(settings.appearance.scheme)
+                .onOpenURL { _ in }
+        }
+        .onChange(of: phase, initial: true) { _, new in
+            LockScreen.shared.phaseChanged(new)
+            switch new {
+            case .active: app.becameActive()
+            case .background:
+                app.wentToBackground()
+                Self.scheduleRefresh()
+            default: break
+            }
+        }
+        .backgroundTask(.appRefresh(Self.refreshID)) {
+            await Self.scheduleRefresh()
+            await app.backgroundRefresh()
+        }
+    }
+
+    /// Когда именно разбудить приложение, решает iOS: чаще всего ночью и на зарядке.
+    @MainActor static func scheduleRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 20 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var app
+    @State private var tab = Tab.initial
+
+    enum Tab: String {
+        case files, photos, folders, me
+        static var initial: Tab {
+            #if DEBUG
+            if let name = UserDefaults.standard.string(forKey: "tuchkaTab"), let tab = Tab(rawValue: name) { return tab }
+            #endif
+            return .files
+        }
+    }
+
+    var body: some View {
+        @Bindable var app = app
+        Group {
+            if let session = app.session {
+                TabView(selection: $tab) {
+                    FilesTab().tabItem { Label("Файлы", systemImage: "folder.fill") }.tag(Tab.files)
+                    PhotosTab().tabItem { Label("Фото", systemImage: "photo.on.rectangle") }.tag(Tab.photos)
+                    FoldersTab().tabItem { Label("Папки", systemImage: "arrow.triangle.2.circlepath") }.tag(Tab.folders)
+                    SettingsTab().tabItem { Label("Я", systemImage: "person.crop.circle") }.tag(Tab.me)
+                }
+                .environment(session)
+                .environment(session.photos)
+                .environment(session.sync)
+                .environment(session.uploads)
+                .environment(session.opener)
+                .modifier(SessionPresentations(session: session))
+                .id(session.account.id)
+            } else {
+                LoginView()
+            }
+        }
+        .alert("Не получилось", isPresented: Binding(get: { app.message != nil }, set: { if !$0 { app.message = nil } })) {
+            Button("Понятно", role: .cancel) {}
+        } message: { Text(app.message ?? "") }
+    }
+}
+
+/// Просмотр файла, окно «Поделиться» и ход скачивания: одни на все вкладки.
+private struct SessionPresentations: ViewModifier {
+    @Bindable var session: Session
+
+    func body(content: Content) -> some View {
+        @Bindable var opener = session.opener
+        content
+            .quickLookPreview($opener.preview)
+            .sheet(item: $opener.share) { ShareSheet(items: [$0.url]).presentationDetents([.medium, .large]) }
+            .overlay {
+                if let name = opener.loadingName {
+                    VStack(spacing: 14) {
+                        ProgressRing(value: opener.progress).frame(width: 54, height: 54)
+                        Text(name).font(.subheadline).lineLimit(2).multilineTextAlignment(.center)
+                        Button("Отменить") { opener.cancel() }.font(.subheadline.weight(.semibold))
+                    }
+                    .padding(22)
+                    .frame(width: 230)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 26))
+                    .shadow(color: .black.opacity(0.15), radius: 24, y: 8)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: opener.loadingName)
+    }
+}

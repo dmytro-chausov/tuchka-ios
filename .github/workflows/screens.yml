@@ -1,0 +1,25 @@
+name: Экраны
+# Настоящий сервер Nextcloud и симулятор iPhone: собирает приложение и снимает его экраны
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  sim:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка для симулятора
+        run: |
+          brew install -q xcodegen
+          xcodegen
+          xcodebuild -version
+          xcodebuild -quiet -project Tuchka.xcodeproj -scheme Tuchka -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+      - name: Сервер Nextcloud
+        run: tools/server.sh
+      - name: Экраны
+        run: tools/screens.sh "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Tuchka.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screens, path: shots, if-no-files-found: ignore }
