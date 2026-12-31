@@ -71,6 +71,8 @@ struct RootView: View {
                     FoldersTab().tabItem { Label("Папки", systemImage: "arrow.triangle.2.circlepath") }.tag(Tab.folders)
                     SettingsTab().tabItem { Label("Я", systemImage: "person.crop.circle") }.tag(Tab.me)
                 }
+                // Раньше окружения: окна, открытые отсюда, тоже должны видеть сессию.
+                .modifier(SessionPresentations(session: session))
                 .environment(session)
                 .environment(session.photos)
                 .environment(session.sync)
@@ -78,7 +80,6 @@ struct RootView: View {
                 .environment(session.opener)
                 .environment(session.hidden)
                 .environment(session.documents)
-                .modifier(SessionPresentations(session: session))
                 .id(session.account.id)
             } else {
                 LoginView()
