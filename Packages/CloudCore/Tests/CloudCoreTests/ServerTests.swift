@@ -348,6 +348,35 @@ struct ServerTests {
         let yes = try await client.isSame(local, as: same), no = try await client.isSame(local, as: changed)
         #expect(yes && !no)
     }
+
+    @Test func dayMusicContacts() async throws {
+        let root = "проба-день-\(UUID().uuidString.prefix(6))"
+        try await client.ensureFolder(root)
+        let calendar = Calendar.current, today = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
+        func put(_ name: String, _ date: Date) async throws {
+            let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            try Data(name.utf8).write(to: file)
+            _ = try await client.upload(file, to: root + "/" + name, modified: date)
+        }
+        try await put("два года.jpg", calendar.date(byAdding: .year, value: -2, to: today)!)
+        try await put("пять лет.mov", calendar.date(byAdding: .year, value: -5, to: today)!)
+        try await put("сегодня.jpg", today)
+        try await put("рядом.jpg", calendar.date(byAdding: .day, value: 2, to: calendar.date(byAdding: .year, value: -2, to: today)!)!)
+        try await put("песня.mp3", today)
+        #expect(try await client.onThisDay(in: root).map(\.name) == ["два года.jpg", "пять лет.mov"])
+        #expect(try await client.music(page: 3).contains { $0.path == root + "/песня.mp3" })
+        try await client.delete(root)
+
+        try await client.ensureAddressBook("proba", title: "Проба & Ко")
+        try await client.ensureAddressBook("proba", title: "Проба & Ко")
+        for name in ["Анна", "Анна Новая"] {
+            try await client.saveContact("BEGIN:VCARD\r\nVERSION:3.0\r\nN:;\(name);;;\r\nFN:\(name)\r\nTEL:+353123\r\nEND:VCARD\r\n", id: "AB/1:ABPerson", in: "proba")
+        }
+        let card = client.url("remote.php/dav/addressbooks/users/\(client.account.userID)/proba/AB-1-ABPerson.vcf")
+        let saved = String(decoding: try await client.send(client.request("GET", card)), as: UTF8.self)
+        #expect(saved.contains("FN:Анна Новая") && saved.contains("UID:AB-1-ABPerson"))
+        try await client.send(client.request("DELETE", card.deletingLastPathComponent()))
+    }
 }
 
 private actor Collected {
