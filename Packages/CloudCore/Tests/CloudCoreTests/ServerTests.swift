@@ -342,6 +342,11 @@ struct ServerTests {
         #expect(sizes.count > 1 && sizes == sizes.sorted(by: >))
         let mine = try await client.copies().filter { $0.files.contains { $0.path.hasPrefix(root) } }
         #expect(mine.count == 1 && mine.first?.files.map(\.name) == ["a.jpg", "b.jpg"] && mine.first?.extra == 300_000)
+        let local = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try big.write(to: local)
+        let same = try await client.item(at: root + "/Дача/b.jpg"), changed = try await client.item(at: root + "/Семья/Лето/c.jpg")
+        let yes = try await client.isSame(local, as: same), no = try await client.isSame(local, as: changed)
+        #expect(yes && !no)
     }
 }
 

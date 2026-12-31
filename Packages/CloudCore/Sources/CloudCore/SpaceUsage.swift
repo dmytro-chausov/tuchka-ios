@@ -48,13 +48,29 @@ extension CloudClient {
 
     /// Размер и три куска файла; nil — файл не читается, судить о нём нельзя.
     private func sample(_ item: RemoteItem) async throws -> Data? {
-        let piece: Int64 = 65_536
         var result = Data("\(item.size)/".utf8)
-        let starts = item.size <= piece * 3 ? [] : [0, item.size / 2, item.size - piece]
-        do {
-            if starts.isEmpty { return result + (try await read(item.path, 0..<item.size)) }
-            for start in starts { result += try await read(item.path, start..<start + piece) }
-        } catch let error as CloudError where [.notFound, .forbidden].contains(error) { return nil }
+        do { for piece in Self.pieces(item.size) { result += try await read(item.path, piece) } }
+        catch let error as CloudError where [.notFound, .forbidden].contains(error) { return nil }
         return result
+    }
+
+    private static func pieces(_ size: Int64) -> [Range<Int64>] {
+        let piece: Int64 = 65_536
+        if size <= 0 { return [] }
+        return size <= piece * 3 ? [0..<size] : [0, size / 2, size - piece].map { $0..<$0 + piece }
+    }
+
+    /// Лежит ли на сервере тот же файл, что и на телефоне: совпадают размер, начало, середина и конец.
+    public func isSame(_ file: URL, as item: RemoteItem) async throws -> Bool {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        guard item.size > 0, try handle.seekToEnd() == UInt64(item.size) else { return false }
+        for piece in Self.pieces(item.size) {
+            try handle.seek(toOffset: UInt64(piece.lowerBound))
+            guard let mine = try handle.read(upToCount: piece.count), mine.count == piece.count else { return false }
+            do { if try await read(item.path, piece) != mine { return false } }
+            catch let error as CloudError where [.notFound, .forbidden].contains(error) { return false }
+        }
+        return true
     }
 }

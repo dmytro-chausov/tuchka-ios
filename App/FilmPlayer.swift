@@ -24,6 +24,11 @@ final class MPVEngine {
     private(set) var audio = 0
     private(set) var subtitles = 0
     @ObservationIgnored private var core: Core?
+    @ObservationIgnored private var account = ""
+    @ObservationIgnored private var search: Task<Void, Never>?
+    /// Субтитры, лежащие рядом с фильмом; ждут, пока он откроется.
+    @ObservationIgnored private var beside: [URL] = []
+    @ObservationIgnored private var opened = false
 
     static func plays(_ item: RemoteItem) -> Bool {
         ["mkv", "avi", "webm", "flv", "wmv", "ts", "m2ts", "mts", "mpg", "mpeg", "vob", "ogv", "3gp", "divx", "ogg", "opus", "wma"]
@@ -35,10 +40,38 @@ final class MPVEngine {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         let reader = film.file == nil ? RangeReader(client: client, path: film.item.path, size: film.item.size) : nil
-        core = Core(layer: layer, reader: reader, file: film.file, from: WatchedPositions.position(of: film.item.id)) { [weak self] event in
+        core = Core(layer: layer, reader: reader, file: film.file, from: Watched.shared.position(of: film.item, client.account.id)) { [weak self] event in
             Task { @MainActor in self?.apply(event) }
         }
         if core == nil { problem = "Проигрыватель не запустился." }
+        account = client.account.id
+        search = Task { await findSubtitles(film.item, client) }
+    }
+
+    /// «Фильм.srt» и «Фильм.ru.srt» рядом с «Фильм.mkv».
+    private func findSubtitles(_ film: RemoteItem, _ client: CloudClient) async {
+        let base = (film.name as NSString).deletingPathExtension.lowercased()
+        guard let near = try? await client.list(RemotePath.parent(film.path)).children else { return }
+        let texts = near.filter {
+            !$0.isFolder && $0.size < 10_000_000 && ["srt", "ass", "ssa", "vtt"].contains(($0.name as NSString).pathExtension.lowercased())
+                && (($0.name as NSString).deletingPathExtension.lowercased() + ".").hasPrefix(base + ".")
+        }
+        let folder = URL.temporaryDirectory.appending(path: "subtitles/" + UUID().uuidString)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for text in texts.prefix(10) {
+            let file = folder.appending(path: text.name)
+            if (try? await client.download(text.path, to: file)) != nil, !Task.isCancelled { beside.append(file) }
+        }
+        addSubtitles()
+    }
+
+    private func addSubtitles() {
+        guard opened else { return }
+        for (index, file) in beside.enumerated() {
+            // Своих субтитров в фильме нет: включаем первые из соседних.
+            core?.command("sub-add", file.path, index == 0 && !tracks.contains { $0.kind == "sub" } ? "select" : "auto", file.deletingPathExtension().lastPathComponent)
+        }
+        beside = []
     }
 
     private func apply(_ event: Core.Event) {
@@ -47,8 +80,11 @@ final class MPVEngine {
         case .duration(let value): duration = value
         case .paused(let value): paused = value
         case .buffering(let value): buffering = value
-        case .loaded(let found, let audio, let subtitles):
+        case .loaded:
             buffering = false
+            opened = true
+            addSubtitles()
+        case .tracks(let found, let audio, let subtitles):
             tracks = found
             self.audio = audio
             self.subtitles = subtitles
@@ -77,7 +113,8 @@ final class MPVEngine {
 
     func stop(_ film: FileOpener.Film) {
         guard let core else { return }
-        if duration > 0 { WatchedPositions.save(finished ? duration : time, of: duration, for: film.item.id) }
+        if duration > 0 { Watched.shared.save(finished ? duration : time, of: duration, film.item, account) }
+        search?.cancel()
         core.close()
         self.core = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -88,8 +125,8 @@ final class MPVEngine {
 private final class Core: @unchecked Sendable {
     enum Event: Sendable {
         case time(Double), duration(Double), paused(Bool), buffering(Bool)
-        case loaded([MPVEngine.Track], audio: Int, subtitles: Int)
-        case finished, failed(Int32)
+        case tracks([MPVEngine.Track], audio: Int, subtitles: Int)
+        case loaded, finished, failed(Int32)
     }
 
     private var mpv: OpaquePointer?
@@ -157,6 +194,7 @@ private final class Core: @unchecked Sendable {
         mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "eof-reached", MPV_FORMAT_FLAG)
+        mpv_observe_property(mpv, 0, "track-list/count", MPV_FORMAT_INT64)
         mpv_set_wakeup_callback(mpv, { context in
             guard let context else { return }
             let core = Unmanaged<Core>.fromOpaque(context).takeUnretainedValue()
@@ -198,7 +236,9 @@ private final class Core: @unchecked Sendable {
     private func readEvents() {
         while let mpv, let event = mpv_wait_event(mpv, 0), event.pointee.event_id != MPV_EVENT_NONE {
             switch event.pointee.event_id {
-            case MPV_EVENT_FILE_LOADED: loaded()
+            case MPV_EVENT_FILE_LOADED:
+                readTracks()
+                report(.loaded)
             case MPV_EVENT_END_FILE:
                 if let end = event.pointee.data?.assumingMemoryBound(to: mpv_event_end_file.self).pointee, end.reason == MPV_END_FILE_REASON_ERROR {
                     report(.failed(end.error))
@@ -222,11 +262,12 @@ private final class Core: @unchecked Sendable {
         case "pause": report(.paused(flag))
         case "paused-for-cache": report(.buffering(flag))
         case "eof-reached": if flag { report(.finished) }
+        case "track-list/count": readTracks()
         default: break
         }
     }
 
-    private func loaded() {
+    private func readTracks() {
         let count = string("track-list/count").flatMap { Int($0) } ?? 0
         var tracks: [MPVEngine.Track] = []
         for index in 0..<count {
@@ -236,7 +277,7 @@ private final class Core: @unchecked Sendable {
             let title = [language, string("track-list/\(index)/title")].compactMap { $0 }.joined(separator: ", ")
             tracks.append(.init(id: id, kind: kind, title: title.isEmpty ? "Дорожка \(id)" : title.capitalizedFirst))
         }
-        report(.loaded(tracks, audio: string("aid").flatMap { Int($0) } ?? 0, subtitles: string("sid").flatMap { Int($0) } ?? 0))
+        report(.tracks(tracks, audio: string("aid").flatMap { Int($0) } ?? 0, subtitles: string("sid").flatMap { Int($0) } ?? 0))
     }
 }
 

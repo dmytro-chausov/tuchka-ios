@@ -163,6 +163,7 @@ struct FolderView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 22, trailing: 20))
             }
+            if isRoot { ContinueWatching().listRowInsets(EdgeInsets()).listRowSeparator(.hidden) }
             if let problem = model.problem, !items.isEmpty {
                 Label(problem, systemImage: "wifi.exclamationmark").font(.subheadline).foregroundStyle(.secondary)
                     .listRowSeparator(.hidden)

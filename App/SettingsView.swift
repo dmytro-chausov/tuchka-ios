@@ -57,6 +57,7 @@ struct SettingsTab: View {
                     }
                     NavigationLink(value: FilesRoute.offline) { Label("Без интернета", systemImage: "arrow.down.circle") }
                     NavigationLink(value: FilesRoute.space) { Label("Что занимает место", systemImage: "internaldrive") }
+                    NavigationLink { PhoneCleanerView() } label: { Label("Освободить iPhone", systemImage: "iphone") }
                     NavigationLink(value: FilesRoute.trash) { Label("Корзина", systemImage: "trash") }
                     NavigationLink(value: FilesRoute.hidden("")) { Label("Скрытые папки", systemImage: "eye.slash") }
                 }

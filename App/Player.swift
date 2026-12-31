@@ -3,20 +3,77 @@ import CloudCore
 import SwiftUI
 
 /// Где остановились в прошлый раз.
-enum WatchedPositions {
-    private static let key = "positions"
+@MainActor @Observable
+final class Watched {
+    static let shared = Watched()
 
-    static func position(of id: String) -> Double? { (UserDefaults.standard.dictionary(forKey: key) as? [String: Double])?[id] }
+    struct Entry: Codable, Identifiable {
+        let item: RemoteItem
+        let account: String
+        var position: Double
+        var length: Double
+        var date: Date
+        var id: String { account + "/" + item.id }
+    }
 
-    static func save(_ now: Double, of length: Double, for id: String) {
-        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]
-        all[id] = nil
+    /// Недавние первыми.
+    private(set) var entries: [Entry]
+    @ObservationIgnored private let key = "watched"
+
+    private init() {
+        entries = UserDefaults.standard.data(forKey: "watched").flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
+    }
+
+    func position(of item: RemoteItem, _ account: String) -> Double? { entries.first { $0.item.id == item.id && $0.account == account }?.position }
+
+    func save(_ now: Double, of length: Double, _ item: RemoteItem, _ account: String) {
+        entries.removeAll { $0.item.id == item.id && $0.account == account }
         // Досмотренное и короткое в следующий раз начнётся сначала.
         if length > 120, now > 10, now < length - 20 {
-            if all.count >= 500, let any = all.keys.first { all[any] = nil }
-            all[id] = now
+            entries.insert(Entry(item: item, account: account, position: now, length: length, date: .now), at: 0)
+            entries = Array(entries.prefix(200))
         }
-        UserDefaults.standard.set(all, forKey: key)
+        store()
+    }
+
+    func forget(_ entry: Entry) {
+        entries.removeAll { $0.id == entry.id }
+        store()
+    }
+
+    private func store() { UserDefaults.standard.set(try? JSONEncoder().encode(entries), forKey: key) }
+}
+
+/// Начатые фильмы над списком файлов.
+struct ContinueWatching: View {
+    @Environment(Session.self) private var session
+
+    var body: some View {
+        let entries = Watched.shared.entries
+            .filter { $0.account == session.account.id && $0.length > 600 && session.hidden.visible([$0.item]).count == 1 }.prefix(10)
+        if !entries.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Продолжить просмотр").font(.headline).padding(.horizontal, 20)
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 12) { ForEach(entries) { card($0) } }.padding(.horizontal, 20)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .padding(.bottom, 14)
+        }
+    }
+
+    private func card(_ entry: Watched.Entry) -> some View {
+        Button { session.opener.open(entry.item) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                PhotoCell(item: entry.item).frame(width: 150, height: 86).clipShape(.rect(cornerRadius: 12))
+                ProgressView(value: min(entry.position / entry.length, 1)).frame(width: 150)
+                Text((entry.item.name as NSString).deletingPathExtension).font(.footnote.weight(.semibold)).lineLimit(1).frame(width: 150, alignment: .leading)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .contextMenu { Button("Убрать отсюда", systemImage: "xmark") { Watched.shared.forget(entry) } }
     }
 }
 
@@ -66,7 +123,7 @@ final class StreamPlayer: NSObject {
         self.item = item
         Self.top?.present(controller, animated: true) {
             Task {
-                if let saved = WatchedPositions.position(of: item.id) { await player.seek(to: CMTime(seconds: saved, preferredTimescale: 600)) }
+                if let saved = Watched.shared.position(of: item, client.account.id) { await player.seek(to: CMTime(seconds: saved, preferredTimescale: 600)) }
                 player.play()
             }
         }
@@ -89,7 +146,7 @@ final class StreamPlayer: NSObject {
 
     private func remember() {
         guard let item, let player = controller?.player, let length = player.currentItem?.duration.seconds, length.isFinite else { return }
-        WatchedPositions.save(player.currentTime().seconds, of: length, for: item.id)
+        Watched.shared.save(player.currentTime().seconds, of: length, item, client.account.id)
     }
 
     private static var top: UIViewController? {
