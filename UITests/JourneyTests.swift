@@ -119,6 +119,44 @@ final class JourneyTests: XCTestCase {
         for _ in 0..<5 where !app.staticTexts["Заметка.md"].exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["Заметка.md"].exists, "Документа нет в списке")
 
+        // Выбор нескольких файлов, удаление и возврат из корзины
+        for _ in 0..<5 where !app.staticTexts["Работа"].isHittable { app.swipeDown() }
+        app.staticTexts["Работа"].tap()
+        XCTAssertTrue(app.staticTexts["report-3.txt"].waitForExistence(timeout: 20))
+        app.staticTexts["report-2.txt"].press(forDuration: 1.3)
+        tapFirst([app.buttons["Доступ и комментарии"]], "Доступ и комментарии")
+        tapFirst([app.buttons["Создать ссылку"]], "Создать ссылку")
+        XCTAssertTrue(app.staticTexts["Только просмотр"].waitForExistence(timeout: 20), "Ссылка не создалась")
+        snap("20-access")
+        app.staticTexts["Только просмотр"].tap()
+        sleep(1)
+        snap("21-link")
+        app.navigationBars.buttons.firstMatch.tap()
+        tapFirst([app.buttons["Готово"]], "Готово")
+        app.buttons["Добавить"].tap()
+        tapFirst([app.buttons["Выбрать файлы"]], "Выбрать файлы")
+        for name in ["report-1.txt", "report-3.txt"] { app.staticTexts[name].tap() }
+        snap("22-select")
+        tapFirst([app.buttons["Удалить"]], "Удалить")
+        sleep(1)
+        let confirm = app.buttons.matching(identifier: "Удалить")
+        confirm.element(boundBy: confirm.count - 1).tap()
+        XCTAssertTrue(app.staticTexts["report-3.txt"].waitForNonExistence(timeout: 20), "Файлы не удалились")
+        app.tabBars.buttons["Я"].tap()
+        if !app.staticTexts["Корзина"].exists { app.navigationBars.buttons.firstMatch.tap() }
+        snap("23-me")
+        for _ in 0..<4 where !app.staticTexts["Корзина"].isHittable { app.swipeUp() }
+        app.staticTexts["Корзина"].tap()
+        XCTAssertTrue(app.staticTexts["report-1.txt"].waitForExistence(timeout: 20), "Файла нет в корзине")
+        snap("24-trash")
+        app.buttons["Вернуть"].firstMatch.tap()
+        sleep(4)
+        XCTAssertFalse(app.staticTexts["report-1.txt"].exists && app.staticTexts["report-3.txt"].exists, "Файл не вернулся")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.staticTexts["Недавние"].tap()
+        XCTAssertTrue(app.staticTexts["report-2.txt"].waitForExistence(timeout: 20))
+        snap("25-recent")
+
         // Автозагрузка: включаем и сразу сворачиваем приложение, дальше фото должна отправить iOS
         app.tabBars.buttons["Фото"].tap()
         app.staticTexts["Включить автозагрузку"].tap()
