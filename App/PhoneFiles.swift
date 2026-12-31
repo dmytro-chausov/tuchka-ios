@@ -7,7 +7,7 @@ enum PhoneFiles {
     private static let domain = NSFileProviderDomain(identifier: NSFileProviderDomainIdentifier("cloud"), displayName: "Мои файлы")
     private static let key = "phoneFiles"
 
-    /// В сборке для TestFlight этой части пока нет: Apple требует для неё общую группу.
+    /// Без общей группы Apple эту часть в сборку не кладём.
     static let isBuiltIn = Bundle.main.builtInPlugInsURL.map { FileManager.default.fileExists(atPath: $0.appending(path: "TuchkaFiles.appex").path) } ?? false
 
     static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }

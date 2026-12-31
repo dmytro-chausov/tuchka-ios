@@ -103,6 +103,10 @@ if __name__ == "__main__":
         sys.exit("::error::APPLE_TEAM_ID is not the team of this key")
     print("The four secrets are right, the identifier is registered.")
     if sys.argv[2:] == ["register"]:
+        for x in sorted(call("bundleIds?limit=200")["data"], key=lambda x: x["attributes"]["identifier"]):
+            if "nextcloudsync" in x["attributes"]["identifier"]:
+                on = [c["attributes"]["capabilityType"] for c in call("bundleIds/%s/bundleIdCapabilities" % x["id"])["data"]]
+                print("%s: App Groups %s" % (x["attributes"]["identifier"], "on" if "APP_GROUPS" in on else "off"))
         # The first identifier of this app, before it was renamed.
         q = urllib.parse.urlencode({"filter[identifier]": "app.tuchka.ios"})
         for old in [x for x in call("bundleIds?" + q)["data"] if x["attributes"]["identifier"] == "app.tuchka.ios"]:
