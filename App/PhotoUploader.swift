@@ -17,6 +17,9 @@ final class PhotoUploader: NSObject {
         var lastFinished: Date?
         /// Отданы самой iOS: сколько файлов снимка ещё в пути.
         var handedOver: [String: Int]? = [:]
+        var options: PhotoOptions?
+        /// Загружены при включённом удалении: о них ещё надо спросить.
+        var toDelete: Set<String>?
     }
 
     private var state: State { didSet { if state.enabled != oldValue.enabled || state.includesVideos != oldValue.includesVideos { save() } } }
@@ -51,7 +54,7 @@ final class PhotoUploader: NSObject {
             state.handedOver?[asset] = nil
         } else if left <= 1 {
             state.handedOver?[asset] = nil
-            state.uploaded.insert(asset)
+            markUploaded(asset)
         } else {
             state.handedOver?[asset] = left - 1
         }
@@ -70,7 +73,7 @@ final class PhotoUploader: NSObject {
             do {
                 let folder = try await prepareFolder(for: asset, &folders)
                 var files: [(url: URL, name: String)] = []
-                for (resource, name) in Self.files(of: asset) { files.append((try await export(resource), name)) }
+                for (resource, name) in files(of: asset) { files.append((try await export(resource), name)) }
                 guard !Task.isCancelled, !files.isEmpty else { return files.forEach { try? FileManager.default.removeItem(at: $0.url) } }
                 state.handedOver = (state.handedOver ?? [:]).merging([asset.localIdentifier: files.count]) { $1 }
                 save()
@@ -90,6 +93,30 @@ final class PhotoUploader: NSObject {
     var includesVideos: Bool {
         get { state.includesVideos }
         set { state.includesVideos = newValue; if newValue { start() } }
+    }
+
+    var options: PhotoOptions {
+        get { state.options ?? PhotoOptions() }
+        set {
+            state.options = newValue
+            if !newValue.deletesUploaded { state.toDelete = nil }
+            save()
+        }
+    }
+
+    private func markUploaded(_ asset: String) {
+        state.uploaded.insert(asset)
+        if options.deletesUploaded { state.toDelete = (state.toDelete ?? []).union([asset]) }
+        save()
+    }
+
+    /// Удаляет только iPhone и только после ответа человека в его собственном окне. Отказ запоминаем и больше не спрашиваем о тех же снимках.
+    private func offerDeletion() async {
+        guard options.deletesUploaded, let ids = state.toDelete, !ids.isEmpty, UIApplication.shared.applicationState == .active else { return }
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: Array(ids), options: nil)
+        if assets.count > 0 { try? await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) } }
+        state.toDelete = state.toDelete?.subtracting(ids)
+        save()
     }
 
     /// - Parameter everything: отправить и то, что уже есть на телефоне.
@@ -137,6 +164,7 @@ final class PhotoUploader: NSObject {
             repeat {
                 again = false
                 await run(manually: manually)
+                if !Task.isCancelled { await offerDeletion() }
             } while again && !Task.isCancelled
             currentName = nil
             task = nil
@@ -180,8 +208,7 @@ final class PhotoUploader: NSObject {
             guard !Task.isCancelled, state.enabled else { break }
             do {
                 try await upload(asset, folders: &folders)
-                state.uploaded.insert(asset.localIdentifier)
-                save()
+                markUploaded(asset.localIdentifier)
             } catch {
                 if error.isCancellation { break }
                 failures += 1
@@ -199,7 +226,7 @@ final class PhotoUploader: NSObject {
 
     private func upload(_ asset: PHAsset, folders: inout Set<String>) async throws {
         let folder = try await prepareFolder(for: asset, &folders)
-        for (resource, name) in Self.files(of: asset) {
+        for (resource, name) in files(of: asset) {
             currentName = name
             progress = 0
             let temporary = try await export(resource)
@@ -221,14 +248,15 @@ final class PhotoUploader: NSObject {
         return folder
     }
 
-    private static func files(of asset: PHAsset) -> [(PHAssetResource, String)] {
+    private func files(of asset: PHAsset) -> [(PHAssetResource, String)] {
         let resources = PHAssetResource.assetResources(for: asset)
         let original = resources.first { $0.type == .photo || $0.type == .video }?.originalFilename ?? "IMG.jpg"
-        let base = (original as NSString).deletingPathExtension
+        let base = options.baseName(original: (original as NSString).deletingPathExtension, date: asset.creationDate ?? .now)
         return resources.compactMap { resource in
-            let ext = (resource.originalFilename as NSString).pathExtension
+            let ext = convertsToJPEG(resource) ? "jpg" : (resource.originalFilename as NSString).pathExtension
             let name: String
             switch resource.type {
+            case .pairedVideo where !options.livePhotos: return nil
             case .photo, .video, .alternatePhoto, .pairedVideo: name = "\(base).\(ext)"
             // Снимок правили на телефоне: рядом с оригиналом кладём и готовый вид.
             case .fullSizePhoto, .fullSizeVideo: name = "\(base) (изменено).\(ext)"
@@ -236,6 +264,10 @@ final class PhotoUploader: NSObject {
             }
             return (resource, RemotePath.isSafeName(name) ? name : "\(asset.localIdentifier.sha256.prefix(12)).\(ext)")
         }
+    }
+
+    private func convertsToJPEG(_ resource: PHAssetResource) -> Bool {
+        options.convertsToJPEG && (resource.type == .photo || resource.type == .fullSizePhoto) && PhotoOptions.isHEIC(resource.originalFilename)
     }
 
     private func export(_ resource: PHAssetResource) async throws -> URL {
@@ -246,6 +278,7 @@ final class PhotoUploader: NSObject {
         options.isNetworkAccessAllowed = true
         do {
             try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
+            if convertsToJPEG(resource) { try await Task.detached { try PhotoOptions.convertToJPEG(url) }.value }
         } catch {
             try? FileManager.default.removeItem(at: url)
             throw error

@@ -179,7 +179,7 @@ struct PhotoUploadSettings: View {
                     Toggle("Вместе с видео", isOn: $uploader.includesVideos)
                 }
             } footer: {
-                Text("Фото попадают в папку «\(PhotoUploader.remoteFolder)» по годам и месяцам. С телефона и с сервера ничего не удаляется.")
+                Text("Фото попадают в папку «\(PhotoUploader.remoteFolder)» по годам и месяцам. Сами по себе фото с iPhone не удаляются.")
             }
             if let problem = uploader.problem {
                 Section {
@@ -198,6 +198,30 @@ struct PhotoUploadSettings: View {
                     Button("Проверить сейчас") { uploader.start(manually: true) }.disabled(uploader.isRunning)
                     if uploader.hasSkipped { Button("Отправить и старые фото") { uploader.uploadSkipped() } }
                 }
+            }
+            Section {
+                Toggle("Имена по дате съёмки", isOn: $uploader.options.namesByDate)
+                if uploader.options.namesByDate {
+                    LabeledContent("Маска") {
+                        TextField(PhotoOptions.defaultMask, text: $uploader.options.mask)
+                            .multilineTextAlignment(.trailing).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                }
+            } header: { Text("Дополнительно") } footer: {
+                Text(uploader.options.namesByDate
+                     ? "Получится: \(uploader.options.baseName(original: "IMG_5126", date: .now)).jpg\nyy год, MM месяц, dd день, HH часы, mm минуты, ss секунды. Четыре цифры в конце добавляются всегда."
+                     : "Сейчас файлы называются как в камере, например IMG_5126.HEIC.")
+            }
+            Section {
+                Toggle("Наибольшая совместимость", isOn: $uploader.options.convertsToJPEG)
+            } footer: { Text("Фото HEIC отправляются в формате JPEG. На iPhone они не меняются.") }
+            Section {
+                Toggle("Live Photo", isOn: $uploader.options.livePhotos)
+            } footer: { Text("Вместе со снимком отправляется его видео. Если выключить, отправится только фото.") }
+            Section {
+                Toggle("Удалять с iPhone после загрузки", isOn: $uploader.options.deletesUploaded)
+            } footer: {
+                Text("После загрузки iPhone спросит, удалить ли отправленные снимки. Они ещё 30 дней лежат в «Недавно удалённых». Если включены Фото iCloud, снимки исчезнут и там.")
             }
             Section {
                 Toggle("Только по Wi‑Fi", isOn: $settings.wifiOnly)

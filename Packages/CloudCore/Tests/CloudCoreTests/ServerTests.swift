@@ -55,7 +55,9 @@ struct ServerTests {
         }
         let link = try await client.createPublicLink(folder + "/вложенная/новое.txt")
         #expect(link.path.contains("/s/"))
-        #expect(try await client.userInfo().id == client.account.userID)
+        let info = try await client.userInfo()
+        #expect(info.id == client.account.userID)
+        #expect((info.total ?? 0) > info.used)
         try await client.delete(folder)
     }
 

@@ -12,7 +12,7 @@ struct FoldersTab: View {
                     PairRow(pair: pair).listRowSeparator(pair.id == sync.pairs.first?.id ? .hidden : .automatic, edges: .top)
                 }
                 if !sync.pairs.isEmpty {
-                    Text("Эти папки одинаковы на iPhone и на сервере. На телефоне они лежат в приложении «Файлы»: «На iPhone», затем «Nextcloud Sync».")
+                    Text("Эти папки одинаковы на iPhone и на сервере. На телефоне они лежат в приложении «Файлы»: «На iPhone», затем «Nextcloud».")
                         .font(.footnote).foregroundStyle(.secondary).listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20))
                 }

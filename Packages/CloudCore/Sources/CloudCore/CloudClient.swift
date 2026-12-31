@@ -364,9 +364,18 @@ public final class CloudClient: Sendable {
             let quota: Quota?
         }
         let reply = try await ocs(Reply.self, "GET", "cloud/user")
-        let total = reply.quota?.total ?? 0
-        return UserInfo(id: reply.id, displayName: reply.displayname ?? reply.id,
-                        used: Int64(reply.quota?.used ?? 0), total: total > 0 ? Int64(total) : nil)
+        let used = Int64(reply.quota?.used ?? 0)
+        var total = (reply.quota?.total).flatMap { $0 > 0 ? Int64($0) : nil }
+        if total == nil, let free = try? await freeDiskSpace() { total = used + free }
+        return UserInfo(id: reply.id, displayName: reply.displayname ?? reply.id, used: used, total: total)
+    }
+
+    /// Без квоты сервер в профиле пишет «безлимит», а настоящее свободное место на диске знает его страница «Файлы».
+    private func freeDiskSpace() async throws -> Int64 {
+        struct Reply: Decodable { struct Stats: Decodable { let free: Double }; let data: Stats }
+        let data = try await send(request("GET", url("index.php/apps/files/api/v1/stats"), headers: ["Accept": "application/json"]))
+        guard let free = try? JSONDecoder().decode(Reply.self, from: data).data.free, free >= 0 else { throw CloudError.badResponse }
+        return Int64(free)
     }
 
     /// Создаёт публичную ссылку на файл или папку (только просмотр).

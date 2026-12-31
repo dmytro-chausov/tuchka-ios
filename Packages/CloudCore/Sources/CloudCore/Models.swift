@@ -66,7 +66,7 @@ public struct UserInfo: Sendable, Equatable {
     public var id: String
     public var displayName: String
     public var used: Int64
-    /// nil — квота не ограничена
+    /// Квота, а без неё занятое вместе со свободным на диске. nil — сервер не сообщил.
     public var total: Int64?
 }
 
