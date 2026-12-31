@@ -29,6 +29,8 @@ cat > "$work/rights.plist" <<X
 </dict></plist>
 X
 for f in "$app"/Frameworks/*.framework; do if [ -e "$f" ]; then codesign -f -s - "$f" 2>/dev/null; fi; done
+# Apple refuses the Files extension without an App Group, and that group does not exist yet.
+rm -rf "$app/PlugIns/TuchkaFiles.appex"
 # The extensions share the Keychain group of the app: this is how they learn the sign-in.
 for x in "$app"/PlugIns/*.appex; do
   id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$x/Info.plist")

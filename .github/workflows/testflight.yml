@@ -9,7 +9,7 @@ on:
       testers: { description: 'Only the group of testers and the state of the builds', type: boolean, default: false }
 permissions:
   contents: read
-concurrency: testflight-${{ (inputs.testers || inputs.only_check) && github.run_id || inputs.mac }}
+concurrency: testflight-${{ (inputs.testers || inputs.only_check) && github.run_id || inputs.mac }}-${{ github.ref_name }}
 jobs:
   check: # быстро и без Mac: подходят ли ключи, есть ли у Apple имя приложения
     runs-on: ubuntu-latest
