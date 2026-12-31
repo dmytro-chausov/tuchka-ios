@@ -1,5 +1,7 @@
+import AVFoundation
 import CloudCore
 import CoreTransferable
+import ImageIO
 import PhotosUI
 import QuickLook
 import SwiftUI
@@ -140,7 +142,7 @@ final class FileOpener {
     func cancel() { task?.cancel() }
 }
 
-/// Миниатюры для вкладки «Фото».
+/// Миниатюры для вкладки «Фото» и списка файлов.
 actor Thumbnails {
     static let shared = Thumbnails()
     private let memory = NSCache<NSString, UIImage>()
@@ -159,11 +161,35 @@ actor Thumbnails {
             if running >= 6 { await withCheckedContinuation { queue.append($0) } } else { running += 1 }
             defer { if queue.isEmpty { running -= 1 } else { queue.removeFirst().resume() } }
             guard !Task.isCancelled else { return nil }
-            data = try? await client.preview(fileID: item.fileID, size: 400)
+            // Сервер мог пообещать миниатюру и не сделать её, а для HEIC и видео часто и не обещает.
+            if item.hasPreview { data = try? await client.preview(fileID: item.fileID, size: 400) }
+            if data.flatMap(UIImage.init(data:)) == nil { data = await Self.make(item, client) }
             if let data { Cache.write(data, to: url) }
         }
         guard let data, let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
         memory.setObject(image, forKey: key as NSString)
         return image
+    }
+
+    /// Делает миниатюру на телефоне: у видео берёт один кадр, фото скачивает целиком, если оно не слишком большое.
+    private static func make(_ item: RemoteItem, _ client: CloudClient) async -> Data? {
+        if item.contentType.hasPrefix("video/") {
+            // Проигрыватель не знает о подтверждённом сертификате и такой сервер не откроет.
+            guard client.account.trustedCertificate == nil, let url = client.fileRequest(item.path).url,
+                  let password = client.fileRequest(item.path).value(forHTTPHeaderField: "Authorization") else { return nil }
+            let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": password]])
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 400, height: 400)
+            guard let frame = try? await generator.image(at: CMTime(seconds: 1, preferredTimescale: 600)).image else { return nil }
+            return UIImage(cgImage: frame).jpegData(compressionQuality: 0.8)
+        }
+        guard item.contentType.hasPrefix("image/"), item.size < 15_000_000 else { return nil }
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard (try? await client.download(item.path, to: file)) != nil, let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                       kCGImageSourceThumbnailMaxPixelSize: 400] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.8) }
     }
 }

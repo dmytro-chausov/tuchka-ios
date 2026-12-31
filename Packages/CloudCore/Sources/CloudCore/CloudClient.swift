@@ -407,6 +407,9 @@ public final class CloudClient: Sendable {
         try await send(request("DELETE", url("ocs/v2.php/core/apppassword")))
     }
 
+    /// Запрос файла с паролем для системного проигрывателя: он читает только нужные куски.
+    public func fileRequest(_ path: String) -> URLRequest { request("GET", fileURL(path)) }
+
     public func preview(fileID: String, size: Int) async throws -> Data {
         try await send(request("GET", url("index.php/core/preview", query: [
             URLQueryItem(name: "fileId", value: fileID), URLQueryItem(name: "x", value: String(size)),

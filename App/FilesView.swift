@@ -233,6 +233,33 @@ struct FolderView: View {
     }
 }
 
+/// Значок файла; у фото, видео и PDF его сменяет миниатюра.
+private struct FileThumbnail: View {
+    @Environment(Session.self) private var session
+    let item: RemoteItem
+    @State private var image: UIImage?
+
+    var body: some View {
+        let kind = FileKind(name: item.name, type: item.contentType)
+        FileIcon(kind: kind)
+            .opacity(image == nil ? 1 : 0)
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 41, height: 41).clipShape(.rect(cornerRadius: 9))
+                        .overlay {
+                            if kind == .video { Image(systemName: "play.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2) }
+                        }
+                }
+            }
+            .task(id: item.id + item.etag) {
+                image = nil
+                if kind == .image || kind == .video || (kind == .pdf && item.hasPreview) {
+                    image = await Thumbnails.shared.image(for: item, client: session.client)
+                }
+            }
+    }
+}
+
 struct ItemRow: View {
     @Environment(AppModel.self) private var app
     @Environment(Session.self) private var session
@@ -253,7 +280,7 @@ struct ItemRow: View {
                 else { session.opener.open(item) }
             } label: {
                 HStack(spacing: 16) {
-                    if item.isFolder { FolderIcon(accent: settings.accent) } else { FileIcon(kind: FileKind(name: item.name, type: item.contentType)) }
+                    if item.isFolder { FolderIcon(accent: settings.accent) } else { FileThumbnail(item: item) }
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
                             Text(item.name).font(.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)

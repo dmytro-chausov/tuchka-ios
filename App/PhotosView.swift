@@ -113,7 +113,7 @@ private struct PhotoCell: View {
             .contentShape(.rect)
             .accessibilityLabel(item.name)
             .task(id: item.id + item.etag) {
-                if item.hasPreview { image = await Thumbnails.shared.image(for: item, client: session.client) }
+                image = await Thumbnails.shared.image(for: item, client: session.client)
             }
     }
 }

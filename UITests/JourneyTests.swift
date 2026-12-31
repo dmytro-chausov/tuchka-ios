@@ -60,6 +60,12 @@ final class JourneyTests: XCTestCase {
         snap("12-preview")
         tapFirst([app.buttons["Готово"], app.buttons["Done"], app.navigationBars.buttons.firstMatch], "закрыть просмотр")
 
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Photos"].waitForExistence(timeout: 10))
+        app.staticTexts["Photos"].tap()
+        sleep(6)
+        snap("18-thumbnails")
+
         // Скрытая папка
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Рецепты"].waitForExistence(timeout: 10))
