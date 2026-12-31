@@ -180,6 +180,8 @@ struct PhotoMap: View {
     @State private var problem: String?
     @State private var span = MKCoordinateSpan(latitudeDelta: 60, longitudeDelta: 60)
     @State private var region: MKCoordinateRegion?
+    /// Масштаб задаём сами: автоматический менялся бы вслед за метками, а метки вслед за ним, без конца.
+    @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(center: .init(latitude: 30, longitude: 10), span: .init(latitudeDelta: 100, longitudeDelta: 160)))
     @State private var group: Group?
 
     fileprivate struct Group: Identifiable {
@@ -205,7 +207,7 @@ struct PhotoMap: View {
     }
 
     var body: some View {
-        Map {
+        Map(position: $camera) {
             ForEach(groups) { group in
                 Annotation("", coordinate: group.place) {
                     Button { if group.photos.count == 1 { session.opener.open(group.photos[0].item) } else { self.group = group } } label: { Pin(group: group) }
@@ -213,7 +215,11 @@ struct PhotoMap: View {
                 }
             }
         }
-        .onMapCameraChange(frequency: .onEnd) { span = $0.region.span; region = $0.region }
+        .onMapCameraChange(frequency: .onEnd) { change in
+            guard change.region.span.longitudeDelta.isFinite, change.region.center.latitude.isFinite else { return }
+            span = change.region.span
+            region = change.region
+        }
         .overlay {
             if photos.isEmpty {
                 if let problem { ContentUnavailableView("Карта не загрузилась", systemImage: "wifi.exclamationmark", description: Text(problem)).background(.regularMaterial) }
@@ -240,10 +246,25 @@ struct PhotoMap: View {
         .task {
             guard !loaded else { return }
             do {
-                try await session.client.placedPhotos { new in await MainActor.run { photos += new } }
+                try await session.client.placedPhotos { new in
+                    await MainActor.run {
+                        // Дальше карту двигает человек.
+                        if photos.isEmpty, let around = Self.around(new) { camera = .region(around) }
+                        photos += new
+                    }
+                }
                 loaded = true
             } catch { if !error.isCancellation { problem = error.russian } }
         }
+    }
+
+    /// Область, куда попадают все снимки.
+    private static func around(_ photos: [PlacedPhoto]) -> MKCoordinateRegion? {
+        let latitudes = photos.map(\.latitude), longitudes = photos.map(\.longitude)
+        guard let south = latitudes.min(), let north = latitudes.max(), let west = longitudes.min(), let east = longitudes.max() else { return nil }
+        let center = CLLocationCoordinate2D(latitude: (south + north) / 2, longitude: (west + east) / 2)
+        let height = min(max((north - south) * 1.4, 0.02), 2 * (89 - abs(center.latitude)))
+        return MKCoordinateRegion(center: center, span: .init(latitudeDelta: height, longitudeDelta: min(max((east - west) * 1.4, 0.02), 340)))
     }
 
     private struct Pin: View {

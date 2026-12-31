@@ -23,6 +23,7 @@ final class MPVEngine {
     private(set) var tracks: [Track] = []
     private(set) var audio = 0
     private(set) var subtitles = 0
+    private(set) var video = CGSize(width: 16, height: 9)
     @ObservationIgnored private var core: Core?
 
     static func plays(_ item: RemoteItem) -> Bool {
@@ -47,6 +48,10 @@ final class MPVEngine {
         case .duration(let value): duration = value
         case .paused(let value): paused = value
         case .buffering(let value): buffering = value
+        case .size(let value):
+            video = value
+            // Высота букв считается от всего квадрата, а картинка занимает только его часть.
+            core?.set("sub-scale", String(min(1, value.height / value.width)))
         case .loaded(let found, let audio, let subtitles):
             buffering = false
             tracks = found
@@ -87,7 +92,7 @@ final class MPVEngine {
 /// Сама библиотека libmpv. Все вызовы идут в своей очереди.
 private final class Core: @unchecked Sendable {
     enum Event: Sendable {
-        case time(Double), duration(Double), paused(Bool), buffering(Bool)
+        case time(Double), duration(Double), paused(Bool), buffering(Bool), size(CGSize)
         case loaded([MPVEngine.Track], audio: Int, subtitles: Int)
         case finished, failed(Int32)
     }
@@ -117,6 +122,7 @@ private final class Core: @unchecked Sendable {
         var options = [
             "vo": "gpu-next", "gpu-api": "vulkan", "gpu-context": "moltenvk", "hwdec": "videotoolbox", "ao": "audiounit",
             "video-rotate": "no", "keep-open": "yes", "ytdl": "no", "load-scripts": "no", "config": "no",
+            "sub-use-margins": "no", "sub-ass-force-margins": "no",
             "cache": "yes", "demuxer-max-bytes": "64MiB", "demuxer-max-back-bytes": "16MiB",
             "slang": "ru,uk,en", "alang": "ru,uk,en",
         ]
@@ -157,6 +163,8 @@ private final class Core: @unchecked Sendable {
         mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "eof-reached", MPV_FORMAT_FLAG)
+        mpv_observe_property(mpv, 0, "dwidth", MPV_FORMAT_INT64)
+        mpv_observe_property(mpv, 0, "dheight", MPV_FORMAT_INT64)
         mpv_set_wakeup_callback(mpv, { context in
             guard let context else { return }
             let core = Unmanaged<Core>.fromOpaque(context).takeUnretainedValue()
@@ -222,6 +230,10 @@ private final class Core: @unchecked Sendable {
         case "pause": report(.paused(flag))
         case "paused-for-cache": report(.buffering(flag))
         case "eof-reached": if flag { report(.finished) }
+        case "dwidth", "dheight":
+            if let width = string("dwidth").flatMap({ Double($0) }), let height = string("dheight").flatMap({ Double($0) }), width > 0, height > 0 {
+                report(.size(CGSize(width: width, height: height)))
+            }
         default: break
         }
     }
@@ -249,29 +261,50 @@ private final class FilmLayer: CAMetalLayer {
     }
 }
 
+/// MPV узнаёт размер экрана только при запуске, и после поворота рисовал бы под прежний.
+/// Поэтому он всегда рисует в один и тот же квадрат, а поворот, растягивание и обрезку делает iPhone, двигая слой.
 private struct FilmSurface: UIViewRepresentable {
+    let video: CGSize
+    let fills: Bool
     let ready: (CAMetalLayer) -> Void
 
     final class Surface: UIView {
         let film = FilmLayer()
         var ready: ((CAMetalLayer) -> Void)?
+        var video = CGSize(width: 16, height: 9)
+        var fills = false
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            guard let screen = window?.screen, bounds.width > 1 else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            film.frame = bounds
-            film.contentsScale = window?.screen.nativeScale ?? 2
-            film.drawableSize = CGSize(width: bounds.width * film.contentsScale, height: bounds.height * film.contentsScale)
+            if ready != nil {
+                let side = max(screen.nativeBounds.width, screen.nativeBounds.height)
+                film.contentsScale = screen.nativeScale
+                film.bounds = CGRect(x: 0, y: 0, width: side / screen.nativeScale, height: side / screen.nativeScale)
+                film.drawableSize = CGSize(width: side, height: side)
+            }
+            place()
             CATransaction.commit()
-            // Запускаем, когда размер уже известен.
-            if window != nil, bounds.width > 1, let ready { self.ready = nil; ready(film) }
+            if let ready { self.ready = nil; ready(film) }
+        }
+
+        func place() {
+            let side = film.bounds.width, shape = video.width / video.height
+            guard side > 0, shape.isFinite, shape > 0 else { return }
+            let picture = shape >= 1 ? CGSize(width: side, height: side / shape) : CGSize(width: side * shape, height: side)
+            let across = bounds.width / picture.width, down = bounds.height / picture.height
+            let scale = fills ? max(across, down) : min(across, down)
+            film.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            film.transform = CATransform3DMakeScale(scale, scale, 1)
         }
     }
 
     func makeUIView(context: Context) -> Surface {
         let view = Surface()
         view.backgroundColor = .black
+        view.clipsToBounds = true
         view.film.framebufferOnly = true
         view.film.backgroundColor = UIColor.black.cgColor
         view.layer.addSublayer(view.film)
@@ -279,7 +312,12 @@ private struct FilmSurface: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: Surface, context: Context) {}
+    func updateUIView(_ view: Surface, context: Context) {
+        guard view.video != video || view.fills != fills else { return }
+        view.video = video
+        view.fills = fills
+        view.place()
+    }
 }
 
 struct FilmView: View {
@@ -291,15 +329,17 @@ struct FilmView: View {
     @State private var controls = true
     @State private var dragged: Double?
     @State private var speed = 1.0
+    @AppStorage("filmFills") private var fills = false
     @State private var touched = Date.now
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            FilmSurface { engine.start(film, client: session.client, layer: $0) }.ignoresSafeArea()
+            FilmSurface(video: engine.video, fills: fills) { engine.start(film, client: session.client, layer: $0) }.ignoresSafeArea()
                 .accessibilityIdentifier("film")
             Color.clear.contentShape(.rect).ignoresSafeArea()
                 .onTapGesture { controls.toggle(); touched = .now }
+                .gesture(MagnifyGesture().onEnded { fills = $0.magnification > 1 })
             if let problem = engine.problem {
                 VStack(spacing: 16) {
                     Text(problem).foregroundStyle(.white)
@@ -333,6 +373,7 @@ struct FilmView: View {
                 button("Закрыть", "xmark") { dismiss() }
                 Text(film.item.name).font(.headline).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
+                button(fills ? "Показать целиком" : "На весь экран", fills ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") { fills.toggle() }
                 menu
             }
             Spacer()
