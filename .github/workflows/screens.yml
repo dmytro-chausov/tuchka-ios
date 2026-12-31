@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       screens: { description: 'Снять все экраны', type: boolean, default: false }
+      only: { description: 'Только эти проверки, через пробел', type: string, default: '' }
 permissions:
   contents: write
 jobs:
@@ -22,6 +23,7 @@ jobs:
       - name: Сервер Nextcloud
         run: tools/server.sh
       - name: Путь человека
+        env: { ONLY: "${{ inputs.only }}" }
         run: tools/journey.sh "$RUNNER_TEMP/sim"
       - name: Экраны
         if: ${{ inputs.screens }}

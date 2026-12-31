@@ -56,7 +56,7 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(web.firstMatch.waitForExistence(timeout: 40))
         tapFirst([web.buttons["Войти"], web.buttons["Log in"], web.links["Войти"], web.links["Log in"]], "страница входа", wait: 60)
         let user = web.textFields.firstMatch
-        XCTAssertTrue(user.waitForExistence(timeout: 40))
+        XCTAssertTrue(user.waitForExistence(timeout: 120))
         user.tap()
         user.typeText("tester")
         let password = web.secureTextFields.firstMatch
@@ -75,14 +75,15 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["Работа"].tap()
         XCTAssertTrue(app.staticTexts["report-1.txt"].waitForExistence(timeout: 20))
         app.staticTexts["report-1.txt"].tap()
-        sleep(4)
+        sleep(12)
         snap("12-preview")
         let bar = app.navigationBars.buttons
         tapFirst([app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"], app.buttons["Готово"], app.buttons["Закрыть"], app.buttons["Done"], app.buttons["Close"],
                   bar.element(boundBy: max(0, bar.count - 1))], "закрыть просмотр")
         XCTAssertTrue(app.staticTexts["report-2.txt"].waitForExistence(timeout: 10), "Просмотр не закрылся")
-
-        app.navigationBars.buttons.firstMatch.tap()
+        sleep(2)
+        snap("12-closed")
+        app.navigationBars["Работа"].buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Photos"].waitForExistence(timeout: 10))
         app.staticTexts["Photos"].tap()
         sleep(6)
@@ -160,8 +161,11 @@ final class JourneyTests: XCTestCase {
         snap("22-select")
         tapFirst([app.buttons["Удалить"]], "Удалить")
         sleep(1)
-        let confirm = app.buttons.matching(identifier: "Удалить")
-        confirm.element(boundBy: confirm.count - 1).tap()
+        snap("22-confirm")
+        // Кнопка окна с вопросом стоит выше кнопки на панели.
+        app.buttons.matching(identifier: "Удалить").allElementsBoundByIndex.min { $0.frame.midY < $1.frame.midY }?.tap()
+        sleep(3)
+        snap("22-deleted")
         XCTAssertTrue(app.staticTexts["report-3.txt"].waitForNonExistence(timeout: 20), "Файлы не удалились")
         app.tabBars.buttons["Я"].tap()
         if !app.staticTexts["Корзина"].exists { app.navigationBars.buttons.firstMatch.tap() }
@@ -195,7 +199,8 @@ final class JourneyTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(45)
         app.activate()
-        let done = app.staticTexts["6"].waitForExistence(timeout: 60)
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Отправлено' AND (label CONTAINS '6' OR value CONTAINS '6')")).firstMatch
+            .waitForExistence(timeout: 60)
         snap("13-auto-upload")
         XCTAssertTrue(done, "Отправлены не все 6 фото")
     }

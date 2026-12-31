@@ -5,6 +5,7 @@ data=$1; mkdir -p shots
 udid=$(xcrun simctl list devices available | grep "iPhone" | grep -m1 " Pro (" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
 xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
 xcodebuild test-without-building -project Tuchka.xcodeproj -scheme Journey -destination "id=$udid" -derivedDataPath "$data" \
+  $(for t in ${ONLY:-}; do echo "-only-testing:TuchkaUITests/JourneyTests/$t"; done) \
   -resultBundlePath "$RUNNER_TEMP/journey.xcresult" 2>&1 | grep -E "error:|Test Case|\*\* TEST|t = .*Tap |: error:|Снимок пропущен" | tail -150
 ok=${PIPESTATUS[0]}
 xcrun xcresulttool export attachments --path "$RUNNER_TEMP/journey.xcresult" --output-path "$RUNNER_TEMP/att" >/dev/null
