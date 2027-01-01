@@ -228,7 +228,7 @@ struct UploadStatusRow: View {
 
     private var title: String {
         if !uploader.isEnabled { return tr("Включить автозагрузку") }
-        if uploader.isRunning, uploader.remaining > 0 { return tr("Отправляю, осталось \(uploader.remaining.formatted())") }
+        if uploader.isRunning, uploader.remaining > 0 { return tr("Отправляю \(uploader.total - uploader.remaining + 1) из \(uploader.total)") }
         return uploader.problem == nil ? tr("Всё на сервере") : tr("Автозагрузка ждёт")
     }
 

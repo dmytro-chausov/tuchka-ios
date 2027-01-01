@@ -22,11 +22,13 @@ final class PhotoUploader: NSObject {
 
     private var state: State { didSet { if state.enabled != oldValue.enabled || state.includesVideos != oldValue.includesVideos { save() } } }
     private(set) var remaining = 0
+    private(set) var total = 0
     private(set) var progress = 0.0
     private(set) var currentName: String?
     private(set) var problem: String?
     private(set) var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private(set) var isRunning = false
+    @ObservationIgnored private var task: Task<Void, Never>? { didSet { isRunning = task != nil } }
     @ObservationIgnored private var again = false
     @ObservationIgnored private var observing = false
     private let client: CloudClient
@@ -84,7 +86,8 @@ final class PhotoUploader: NSObject {
     }
 
     var isEnabled: Bool { state.enabled }
-    var isRunning: Bool { task != nil }
+    /// Снимки, которые досылает сама iOS.
+    var handedOverCount: Int { state.handedOver?.count ?? 0 }
     var uploadedCount: Int { state.uploaded.count }
     var hasSkipped: Bool { !state.skipped.isEmpty }
     var lastFinished: Date? { state.lastFinished }
@@ -231,6 +234,7 @@ final class PhotoUploader: NSObject {
     private func run(manually: Bool) async {
         let pending = pendingAssets()
         remaining = pending.count
+        total = pending.count
         problem = nil
         guard !pending.isEmpty else {
             state.lastFinished = .now
@@ -253,6 +257,7 @@ final class PhotoUploader: NSObject {
                 Journal.shared.write(tr("Автозагрузка"), error)
                 failures += 1
                 problem = error.russian
+                remaining -= 1
                 // Эти ошибки повторятся на каждом снимке, дальше идти незачем.
                 if let error = error as? CloudError, [.unauthorized, .noSpace, .maintenance, .forbidden].contains(error) { break }
                 if error is URLError { break }

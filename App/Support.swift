@@ -74,6 +74,14 @@ enum DemoLogin {
     @MainActor static func act(_ session: Session) {
         let values = UserDefaults.standard
         if let folder = values.string(forKey: "tuchkaSync") { session.sync.add(remote: folder) }
+        let count = values.integer(forKey: "tuchkaUpload")
+        if count > 0, session.uploads.items.isEmpty {
+            let folder = URL.temporaryDirectory
+            let files = (1...count).map { folder.appending(path: "video-\($0).mov") }
+            // Последнего файла нет: видно, как выглядит неудача.
+            for file in files.dropLast() { try? Data(count: 60_000_000).write(to: file) }
+            session.uploads.add(files: files, to: "")
+        }
         if values.bool(forKey: "tuchkaAutoUpload"), !session.photos.isEnabled { Task { await session.photos.enable(everything: true) } }
     }
 }

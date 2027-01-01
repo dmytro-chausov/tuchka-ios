@@ -7,86 +7,186 @@ import PhotosUI
 import QuickLook
 import SwiftUI
 
-/// Файлы, которые человек добавил сам: идут по одному, ход виден внизу экрана.
+/// Файлы, которые человек добавил сам: идут по одному. Ход виден на всех вкладках, неотправленное остаётся в списке.
 @MainActor @Observable
 final class UploadQueue {
-    struct Item: Identifiable {
-        let id = UUID()
-        let name: String
-        let folder: String
-        /// Готовит файл перед отправкой; `cleanUp` вызывается в любом случае.
-        let prepare: () async throws -> (url: URL, name: String, cleanUp: () -> Void)
+    enum State: Equatable {
+        case waiting, sending, done
+        /// `byConnection` — виновата связь, при возвращении в приложение попробуем ещё раз сами.
+        case failed(String, byConnection: Bool)
     }
 
-    private(set) var waiting: [Item] = []
-    private(set) var current: Item?
+    struct Item: Identifiable {
+        let id = UUID()
+        var name: String
+        let folder: String
+        var size: Int64?
+        var state = State.waiting
+        /// Относится к нынешней отправке, а не осталось от прошлой.
+        var counts = true
+        /// Готовит файл перед отправкой; `cleanUp` получает ответ, отправлен ли он.
+        let prepare: () async throws -> (url: URL, name: String, cleanUp: (Bool) -> Void)
+
+        var hasFailed: Bool { if case .failed = state { true } else { false } }
+    }
+
+    private(set) var items: [Item] = []
     private(set) var progress = 0.0
+    /// Сколько файлов ушло в только что законченной отправке. Через несколько секунд снова nil.
+    private(set) var justSent: Int?
+    private(set) var isRunning = false
     @ObservationIgnored var finished: () -> Void = {}
-    @ObservationIgnored var failed: (Error) -> Void = { _ in }
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var paused = false
     private let client: CloudClient
 
     init(client: CloudClient) { self.client = client }
 
-    var isRunning: Bool { task != nil }
-    var remaining: Int { waiting.count + (current == nil ? 0 : 1) }
+    var current: Item? { items.first { $0.state == .sending } }
+    var total: Int { items.count { $0.counts } }
+    var passed: Int { items.count { $0.counts && ($0.state == .done || $0.hasFailed) } }
+    var failures: Int { items.count(where: \.hasFailed) }
 
     func add(files: [URL], to folder: String) {
         add(files.map { url in
-            Item(name: url.lastPathComponent, folder: folder) {
+            let access = url.startAccessingSecurityScopedResource()
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+            if access { url.stopAccessingSecurityScopedResource() }
+            return Item(name: url.lastPathComponent, folder: folder, size: size.map(Int64.init)) {
                 let access = url.startAccessingSecurityScopedResource()
-                return (url, url.lastPathComponent, { if access { url.stopAccessingSecurityScopedResource() } })
+                return (url, url.lastPathComponent, { _ in if access { url.stopAccessingSecurityScopedResource() } })
             }
         })
     }
 
     func add(photos: [PhotosPickerItem], to folder: String) {
-        add(photos.map { photo in
-            Item(name: tr("Фото"), folder: folder) {
+        add(photos.enumerated().map { number, photo in
+            // Настоящее имя iPhone отдаёт только вместе со снимком.
+            Item(name: photos.count == 1 ? tr("Снимок") : tr("Снимок \(number + 1)"), folder: folder) {
                 guard let media = try await photo.loadTransferable(type: PickedMedia.self) else { throw CocoaError(.fileReadUnknown) }
-                return (media.url, media.url.lastPathComponent, { try? FileManager.default.removeItem(at: media.url.deletingLastPathComponent()) })
+                return (media.url, media.url.lastPathComponent, { _ in try? FileManager.default.removeItem(at: media.url.deletingLastPathComponent()) })
             }
         })
     }
 
-    /// Свежий снимок, скан или запись: свой временный файл после отправки удаляем.
+    /// Свежий снимок, скан или запись: свой временный файл удаляем, только когда он уже на сервере.
     func add(captured file: URL, to folder: String) {
         add([Item(name: file.lastPathComponent, folder: folder) {
-            (file, file.lastPathComponent, { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) })
+            (file, file.lastPathComponent, { sent in if sent { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) } })
         }])
     }
 
-    private func add(_ items: [Item]) {
-        waiting += items
-        guard task == nil, !waiting.isEmpty else { return }
+    private func add(_ new: [Item]) {
+        guard !new.isEmpty else { return }
+        if !isRunning {
+            items.removeAll { $0.state == .done }
+            for index in items.indices { items[index].counts = false }
+        }
+        items += new
+        paused = false
+        start()
+    }
+
+    private func start() {
+        guard !paused, !isRunning, items.contains(where: { $0.state == .waiting }) else { return }
+        isRunning = true
+        justSent = nil
         task = Task {
-            var lastError: Error?
-            while !waiting.isEmpty, !Task.isCancelled {
-                let item = waiting.removeFirst()
-                current = item
-                progress = 0
-                do {
-                    let file = try await item.prepare()
-                    defer { file.cleanUp() }
-                    let modified = try? file.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-                    try await client.uploadKeepingBoth(file.url, name: file.name, to: item.folder, modified: modified) { [weak self] value in
-                        Task { @MainActor in self?.progress = value }
-                    }
-                    finished()
-                } catch { lastError = error }
-            }
-            current = nil
-            task = nil
-            if let lastError { failed(lastError) }
+            while !Task.isCancelled, let next = items.first(where: { $0.state == .waiting }) { await send(next) }
+            isRunning = false
+            progress = 0
+            let sent = items.count { $0.counts && $0.state == .done }
+            // Остановили и сразу добавили новое: прежний проход его не видел.
+            if Task.isCancelled { return start() }
+            guard sent > 0 else { return }
+            justSent = sent
+            try? await Task.sleep(for: .seconds(5))
+            if !isRunning { justSent = nil }
         }
     }
 
+    private func change(_ id: UUID, _ edit: (inout Item) -> Void) {
+        if let index = items.firstIndex(where: { $0.id == id }) { edit(&items[index]) }
+    }
+
+    private func send(_ item: Item) async {
+        progress = 0
+        change(item.id) { $0.state = .sending }
+        for attempt in 0... {
+            do {
+                let file = try await item.prepare()
+                var sent = false
+                defer { file.cleanUp(sent) }
+                let values = try? file.url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+                change(item.id) { $0.name = file.name; $0.size = values?.fileSize.map(Int64.init) }
+                // При повторе файл мог уже дойти, хотя ответа мы не увидели: вторую копию не делаем.
+                try await client.uploadKeepingBoth(file.url, name: file.name, to: item.folder, modified: values?.contentModificationDate, skipIdentical: attempt > 0) { [weak self] value in
+                    Task { @MainActor in if self?.current?.id == item.id { self?.progress = value } }
+                }
+                sent = true
+                change(item.id) { $0.state = .done }
+                return finished()
+            } catch {
+                if Task.isCancelled || error.isCancellation { return change(item.id) { $0.state = .waiting } }
+                let byConnection = error is URLError
+                if byConnection, attempt < 2 {
+                    try? await Task.sleep(for: .seconds(3))
+                    if Task.isCancelled { return change(item.id) { $0.state = .waiting } }
+                    continue
+                }
+                Journal.shared.write(tr("Отправка файла"), error)
+                let state = State.failed(error.russian, byConnection: byConnection)
+                change(item.id) { $0.state = state }
+                // Эти ошибки повторятся на каждом файле, дальше идти незачем.
+                if byConnection || (error as? CloudError).map({ [.unauthorized, .noSpace, .maintenance].contains($0) }) == true {
+                    for index in items.indices where items[index].state == .waiting { items[index].state = state }
+                }
+                return
+            }
+        }
+    }
+
+    func retry() {
+        paused = false
+        retry { _ in true }
+    }
+
+    /// Связь могла пропасть, пока приложение было свёрнуто.
+    func resume() {
+        paused = false
+        retry { if case .failed(_, byConnection: true) = $0.state { true } else { false } }
+        start()
+    }
+
+    private func retry(_ which: (Item) -> Bool) {
+        let chosen = Set(items.filter { $0.hasFailed && which($0) }.map(\.id))
+        guard !chosen.isEmpty else { return }
+        if !isRunning { for index in items.indices { items[index].counts = false } }
+        for index in items.indices where chosen.contains(items[index].id) { items[index].state = .waiting; items[index].counts = true }
+        start()
+    }
+
+    /// Убирает из списка отправленное и неудавшееся.
+    func clear() {
+        items.removeAll { $0.state == .done || $0.hasFailed }
+        justSent = nil
+    }
+
+    func forget(_ item: Item) { if item.state != .sending { items.removeAll { $0.id == item.id } } }
+
+    /// Человек передумал: остаток не отправляем.
     func stop() {
-        waiting = []
+        items.removeAll { $0.state == .waiting || $0.state == .sending }
         task?.cancel()
     }
 
-    func wait() async { await task?.value }
+    /// iOS забирает время: очередь остаётся и продолжится при возвращении.
+    func pause() {
+        paused = true
+        task?.cancel()
+    }
+
+    func wait() async { while isRunning { await task?.value } }
 }
 
 struct PickedMedia: Transferable {

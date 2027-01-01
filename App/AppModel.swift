@@ -185,7 +185,6 @@ final class Session {
         music.failed = { [weak app] in app?.show($0) }
         opener.willPlay = { [weak self] in self?.music.pause() }
         uploads.finished = { [weak self] in self?.touch() }
-        uploads.failed = { [weak app] in app?.show($0) }
         documents.failed = { [weak app] in app?.show($0) }
         opener.changed = { [weak self] in self?.touch() }
         opener.failed = { [weak app] in app?.show($0) }
@@ -231,6 +230,7 @@ final class Session {
         tellExtensions()
         Task { await documents.load() }
         Task { await notices.load() }
+        uploads.resume()
         photos.start()
         sync.startAutomatic()
         offline.refresh(automatic: true)
@@ -243,7 +243,7 @@ final class Session {
     func stopTransfers() {
         photos.stop()
         sync.stop()
-        uploads.stop()
+        uploads.pause()
         offline.stop()
         photoText.stop()
         contacts.stop()

@@ -51,6 +51,7 @@ struct SettingsTab: View {
                     Button(tr("Добавить аккаунт"), systemImage: "person.badge.plus") { adding = true }
                 }
                 Section {
+                    NavigationLink { TransfersView() } label: { Label(tr("Передачи"), systemImage: "arrow.up.arrow.down").badge(session.uploads.failures) }
                     NavigationLink(value: FilesRoute.feed) { Label(tr("Что нового"), systemImage: "bell").badge(session.notices.items.count) }
                     ForEach([CollectionView.Kind.recent, .favorites, .sharedWithMe, .sharedByMe], id: \.self) { kind in
                         NavigationLink(value: FilesRoute.collection(kind)) { Label(kind.title, systemImage: kind.symbol) }

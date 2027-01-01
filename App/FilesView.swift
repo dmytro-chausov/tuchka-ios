@@ -17,7 +17,6 @@ enum FilesRoute: Hashable {
 }
 
 struct FilesTab: View {
-    @Environment(UploadQueue.self) private var uploads
     @State private var path = Self.initialPath
 
     private static var initialPath: [FilesRoute] {
@@ -32,10 +31,6 @@ struct FilesTab: View {
             FolderView(path: "", push: { path.append($0) })
                 .navigationDestination(for: FilesRoute.self) { FilesDestination(route: $0, push: { path.append($0) }) }
         }
-        .safeAreaInset(edge: .bottom) {
-            if let item = uploads.current { UploadBanner(name: item.name, remaining: uploads.remaining, progress: uploads.progress, stop: uploads.stop) }
-        }
-        .animation(.smooth, value: uploads.current?.id)
     }
 }
 
@@ -57,29 +52,6 @@ struct FilesDestination: View {
         case .journal: JournalView()
         case .hidden: EmptyView()
         }
-    }
-}
-
-private struct UploadBanner: View {
-    let name: String
-    let remaining: Int
-    let progress: Double
-    let stop: () -> Void
-
-    var body: some View {
-        HStack(spacing: 14) {
-            ProgressRing(value: progress).frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(remaining > 1 ? tr("Отправляю, осталось \(remaining)") : tr("Отправляю на сервер")).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button(tr("Остановить"), systemImage: "xmark", action: stop).labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
-        }
-        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
-        .background(.regularMaterial, in: .capsule)
-        .padding(.horizontal, 16).padding(.bottom, 8)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

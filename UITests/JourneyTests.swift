@@ -444,6 +444,30 @@ final class JourneyTests: XCTestCase {
         snap("35-uk-again")
     }
 
+    /// Ход отправки: «3 из 12» на любой вкладке, список и повтор неудавшегося
+    func test18Transfers() {
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-tuchkaServer", "http://127.0.0.1:8088", "-tuchkaUser", "tester",
+                               "-tuchkaPassword", "Test-pass-9812", "-tuchkaName", "Дмитрий", "-tuchkaTab", "files", "-tuchkaUpload", "9"]
+        app.launch()
+        let bar = app.buttons["transfers"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 60), "Полоски нет")
+        snap("40-bar")
+        app.tabBars.buttons["Папки"].tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "На другой вкладке полоски нет")
+        snap("41-other-tab")
+        bar.tap()
+        XCTAssertTrue(app.navigationBars["Передачи"].waitForExistence(timeout: 5))
+        sleep(1)
+        snap("42-list")
+        XCTAssertTrue(app.buttons["Повторить"].waitForExistence(timeout: 180), "Неудавшийся файл пропал из списка")
+        snap("43-failed")
+        app.buttons["Готово"].tap()
+        sleep(1)
+        snap("44-bar-failed")
+    }
+
     /// Карта со многими снимками и испорченными координатами
     func test10Map() {
         let app = signedIn()

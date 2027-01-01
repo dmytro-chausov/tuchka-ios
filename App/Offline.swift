@@ -6,6 +6,10 @@ import SwiftUI
 final class OfflineStore {
     private(set) var items: [RemoteItem] = []
     private(set) var isRunning = false
+    private(set) var current: String?
+    private(set) var progress = 0.0
+    private(set) var total = 0
+    private(set) var passed = 0
     /// Чего не удалось скачать в последний раз.
     private(set) var problems: [String: String] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -32,7 +36,9 @@ final class OfflineStore {
     }
 
     func add(_ new: [RemoteItem]) {
-        items += new.filter { !$0.isFolder && !contains($0) }
+        let fresh = new.filter { !$0.isFolder && !contains($0) }
+        items += fresh
+        total += fresh.count
         save()
         refresh()
     }
@@ -50,20 +56,29 @@ final class OfflineStore {
     func refresh(automatic: Bool = false) {
         guard task == nil, !items.isEmpty else { return }
         isRunning = true
+        passed = 0
+        total = items.count { file(for: $0) == nil }
         task = Task {
-            defer { task = nil; isRunning = false }
+            defer { task = nil; isRunning = false; current = nil; total = 0 }
             if automatic, await !NetworkState.shared.allowsAutomaticTransfer(wifiOnly: AppSettings.shared.wifiOnly) { return }
             var done = Set<String>()
             // Пока идёт скачивание, в список могли добавить ещё.
             while !Task.isCancelled, let saved = items.first(where: { !done.contains($0.id) }) {
                 done.insert(saved.id)
+                let expected = file(for: saved) == nil
+                defer { if expected { passed += 1 } }
                 do {
                     let fresh = try await client.item(at: saved.path)
                     guard fresh.id == saved.id else { throw CloudError.notFound }
                     if file(for: fresh) == nil {
                         let temporary = URL.temporaryDirectory.appending(path: UUID().uuidString)
                         defer { try? FileManager.default.removeItem(at: temporary) }
-                        try await client.download(fresh.path, to: temporary)
+                        // На сервере появилась новая версия: в счёт она ещё не вошла.
+                        if !expected { total += 1 }
+                        defer { if !expected { passed += 1 } }
+                        current = fresh.name
+                        progress = 0
+                        try await client.download(fresh.path, to: temporary) { [weak self] value in Task { @MainActor in self?.progress = value } }
                         // Пока качали, человек мог убрать файл из списка.
                         guard contains(saved) else { continue }
                         try? FileManager.default.removeItem(at: place(saved))
