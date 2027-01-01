@@ -569,3 +569,5 @@
 "В очереди" = "Waiting";
 "изменено на iPhone" = "edited on iPhone";
 "Эти файлы лежат в приложении «Файлы»: «На iPhone», затем «Nextcloud», папка «%@». Правки оттуда на сервер не уходят, для этого есть вкладка «Папки»." = "These files are in the Files app: On My iPhone, then Nextcloud, the “%@” folder. Changes made there aren’t sent to the server; use the Folders tab for that.";
+"Получаю файл от программы…" = "Getting the file from the app…";
+"Программа отдала только ссылку, а не сам файл. Сохраните файл на iPhone и поделитесь им оттуда." = "The app gave only a link, not the file itself. Save the file to your iPhone and share it from there.";

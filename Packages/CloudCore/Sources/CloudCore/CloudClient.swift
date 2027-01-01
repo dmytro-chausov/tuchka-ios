@@ -299,15 +299,12 @@ public final class CloudClient: Sendable {
             var number = 1
             while offset < size {
                 try Task.checkCancellation()
-                guard let data = try handle.read(upToCount: Int(min(chunk, size - offset))), !data.isEmpty else {
-                    throw CloudError.badResponse // файл укоротили во время отправки
-                }
-                try data.write(to: part)
-                let start = Double(offset) / Double(size), share = Double(data.count) / Double(size)
+                let count = try Self.copyPart(from: handle, upTo: Int(min(chunk, size - offset)), into: part)
+                let start = Double(offset) / Double(size), share = Double(count) / Double(size)
                 try await putChunk(part, to: url(session + "/" + String(format: "%05d", number)), headers: common) { fraction in
                     progress?(start + share * fraction)
                 }
-                offset += Int64(data.count)
+                offset += Int64(count)
                 number += 1
                 progress?(Double(offset) / Double(size))
             }
@@ -323,6 +320,22 @@ public final class CloudClient: Sendable {
             Task { [transport] in _ = try? await transport.data(cleanup) }
             throw error
         }
+    }
+
+    /// Память возвращается после каждой части: расширению «Поделиться» iPhone даёт её мало и закрывает его молча.
+    private static func copyPart(from handle: FileHandle, upTo limit: Int, into part: URL) throws -> Int {
+        func copy() throws -> Int {
+            guard let data = try handle.read(upToCount: limit), !data.isEmpty else {
+                throw CloudError.badResponse // файл укоротили во время отправки
+            }
+            try data.write(to: part)
+            return data.count
+        }
+        #if canImport(ObjectiveC)
+        return try autoreleasepool(invoking: copy)
+        #else
+        return try copy()
+        #endif
     }
 
     private func putChunk(_ part: URL, to url: URL, headers: [String: String], progress: @escaping ProgressHandler) async throws {

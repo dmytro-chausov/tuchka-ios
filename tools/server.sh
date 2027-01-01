@@ -34,3 +34,5 @@ dav -T "${GITHUB_WORKSPACE:-.}/tools/song.mp3" "$root/$(php -r 'echo rawurlencod
 dav -T "${GITHUB_WORKSPACE:-.}/tools/dark.mp4" "$root/Photos/dark.mp4"
 arc=$(php -r 'echo rawurlencode("Архивы");'); dav -X MKCOL "$root/$arc"
 for f in five.rar old.rar seven.7z windows.zip locked.zip; do dav -T "${GITHUB_WORKSPACE:-.}/Packages/CloudCore/Tests/CloudArchiveTests/Samples/$f" "$root/$arc/$f"; done
+# Большой файл: уходит частями
+head -c 47000000 /dev/urandom > /tmp/zapis.bin; dav -T /tmp/zapis.bin "$root/$work/zapis.bin"

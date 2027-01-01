@@ -491,6 +491,54 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(found, "Файла не видно в «Файлах»")
     }
 
+    /// «Поделиться» отправляет сам файл, а не его адрес: маленький целиком, большой частями
+    func test20Share() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
+        app.staticTexts["Работа"].tap()
+        for name in ["report-1.txt", "zapis.bin"] {
+            let row = app.staticTexts[name]
+            XCTAssertTrue(row.waitForExistence(timeout: 30))
+            for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+            row.press(forDuration: 1.2)
+            sleep(2)
+            app.buttons["Отправить файл"].tap()
+            let icon = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Nextcloud' AND elementType IN {75, 9}")).firstMatch
+            let shown = icon.waitForExistence(timeout: 60)
+            snap("52-sheet-\(name)")
+            XCTAssertTrue(shown, "Нет значка Nextcloud в «Поделиться»")
+            icon.tap()
+            XCTAssertTrue(app.staticTexts["Рецепты"].waitForExistence(timeout: 60), "Папки не открылись")
+            app.staticTexts["Рецепты"].tap()
+            let save = app.buttons["Сохранить в «Рецепты»"]
+            XCTAssertTrue(save.waitForExistence(timeout: 20))
+            snap("53-folder-\(name)")
+            save.tap()
+            let left = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.navigationBars["Рецепты"])
+            let closed = XCTWaiter.wait(for: [left], timeout: 120) == .completed
+            snap("54-sent-\(name)")
+            XCTAssertTrue(closed, "Отправка не закончилась")
+            let original = onServer("Работа/\(name)"), copy = onServer("Рецепты/\(name)")
+            XCTAssertNotNil(copy)
+            XCTAssertEqual(original?.count, copy?.count)
+            XCTAssertTrue(original == copy, "На сервере не тот файл")
+            sleep(2)
+        }
+    }
+
+    private func onServer(_ path: String) -> Data? {
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:8088/remote.php/dav/files/tester/")!.appending(path: path))
+        request.setValue("Basic " + Data("tester:Test-pass-9812".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+        var found: Data?
+        let ready = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            if (response as? HTTPURLResponse)?.statusCode == 200 { found = data }
+            ready.fulfill()
+        }.resume()
+        wait(for: [ready], timeout: 60)
+        return found
+    }
+
     /// Карта со многими снимками и испорченными координатами
     func test10Map() {
         let app = signedIn()

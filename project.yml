@@ -51,7 +51,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios
         PRODUCT_NAME: Tuchka
-        MARKETING_VERSION: "0.6.3"
+        MARKETING_VERSION: "0.6.4"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -84,7 +84,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios.share
-        MARKETING_VERSION: "0.6.3"
+        MARKETING_VERSION: "0.6.4"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -109,7 +109,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios.widgets
-        MARKETING_VERSION: "0.6.3"
+        MARKETING_VERSION: "0.6.4"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -137,7 +137,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios.files
-        MARKETING_VERSION: "0.6.3"
+        MARKETING_VERSION: "0.6.4"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
