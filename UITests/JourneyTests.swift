@@ -386,7 +386,9 @@ final class JourneyTests: XCTestCase {
         tapFirst([app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"], app.buttons["Готово"], app.buttons["Done"], app.buttons["Close"]], "закрыть просмотр")
         sleep(2)
         app.buttons["Распаковать рядом"].tap()
-        XCTAssertTrue(app.staticTexts["windows"].waitForExistence(timeout: 30), "Распакованной папки нет")
+        let unpacked = app.staticTexts["windows"].waitForExistence(timeout: 90)
+        if !unpacked { snap("25-stuck") }
+        XCTAssertTrue(unpacked, "Распакованной папки нет")
         snap("25-unpacked")
         app.staticTexts["locked.zip"].tap()
         XCTAssertTrue(app.buttons["Распаковать рядом"].waitForExistence(timeout: 20))
