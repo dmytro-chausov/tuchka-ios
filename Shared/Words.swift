@@ -33,7 +33,7 @@ enum Words {
     static func choose(_ language: String?) {
         if let language { UserDefaults.standard.set([language], forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
         let wanted = UserDefaults.standard.stringArray(forKey: key) ?? []
-        current = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: wanted).first ?? "en"
+        current = language ?? Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: wanted).first ?? "en"
     }
 
     /// Расширения узнают выбранный язык от приложения.
