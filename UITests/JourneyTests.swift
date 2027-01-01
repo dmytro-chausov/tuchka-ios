@@ -407,6 +407,34 @@ final class JourneyTests: XCTestCase {
         snap("26-packed")
     }
 
+    /// Язык меняется сразу и остаётся после перезапуска
+    func test17Languages() {
+        let app = signedIn(tab: "me")
+        func choose(_ picker: String, _ language: String, tab: String) {
+            let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", picker)).firstMatch
+            for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+            row.tap()
+            tapFirst([app.buttons[language]], language, wait: 10)
+            XCTAssertTrue(app.tabBars.buttons[tab].waitForExistence(timeout: 10), "Язык не сменился: \(language)")
+        }
+        choose("Язык", "English", tab: "Files")
+        sleep(2)
+        snap("30-en-account")
+        app.tabBars.buttons["Files"].tap(); sleep(3); snap("31-en-files")
+        app.tabBars.buttons["Photos"].tap(); sleep(3); snap("32-en-photos")
+        app.tabBars.buttons["Account"].tap()
+        choose("Language", "Українська", tab: "Файли")
+        sleep(2)
+        snap("33-uk-account")
+        app.tabBars.buttons["Папки"].tap(); sleep(2); snap("34-uk-folders")
+        app.terminate()
+        // Без языка в аргументах: действует сохранённый выбор.
+        app.launchArguments.removeFirst(4)
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Файли"].waitForExistence(timeout: 20), "Выбор языка забыт")
+        snap("35-uk-again")
+    }
+
     /// Карта со многими снимками и испорченными координатами
     func test10Map() {
         let app = signedIn()
