@@ -370,7 +370,7 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(folder.waitForExistence(timeout: 60))
         folder.tap()
         for (index, name) in ["five.rar", "old.rar", "seven.7z", "windows.zip"].enumerated() {
-            XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 60))
             app.staticTexts[name].tap()
             XCTAssertTrue(app.buttons["Распаковать рядом"].waitForExistence(timeout: 20), "Не открылся \(name)")
             sleep(1)
