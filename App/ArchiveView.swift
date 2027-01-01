@@ -36,7 +36,8 @@ struct ArchiveView: View {
             FolderPicker(title: tr("Куда распаковать"), action: tr("Распаковать сюда"), obstacle: { _ in nil }) { start(.unpack($0)) }
         }
         .alert(tr("Архив с паролем"), isPresented: $asking) {
-            SecureField(tr("Пароль"), text: $password)
+            // Обычное поле: пароль от архива чаще пересылают в сообщении, и видеть его при вводе удобнее.
+            TextField(tr("Пароль"), text: $password).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button(tr("Открыть")) { accepted = password; if let waiting { start(waiting) } }
             Button(tr("Отменить"), role: .cancel) { waiting = nil }
         }

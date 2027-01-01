@@ -391,7 +391,7 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["locked.zip"].tap()
         XCTAssertTrue(app.buttons["Распаковать рядом"].waitForExistence(timeout: 20))
         app.buttons["Распаковать рядом"].tap()
-        let password = app.secureTextFields.firstMatch
+        let password = app.alerts.textFields.firstMatch
         XCTAssertTrue(password.waitForExistence(timeout: 5))
         // Пока окошко выезжает, первые буквы теряются.
         sleep(2)
