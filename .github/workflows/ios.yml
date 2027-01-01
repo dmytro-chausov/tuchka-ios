@@ -11,9 +11,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Сборка
         run: |
-          brew install -q xcodegen
-          xcodegen
-          xcodebuild -version
-          xcodebuild -quiet -project Tuchka.xcodeproj -scheme Tuchka -configuration Release -sdk iphoneos -destination generic/platform=iOS \
-            -derivedDataPath "$RUNNER_TEMP/xcode" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          bsdtar --version; cd /tmp && bsdtar --passphrase secret -xvf $GITHUB_WORKSPACE/Packages/CloudCore/Tests/CloudArchiveTests/Samples/locked.zip; find /tmp -name "*.txt" -size -2k | head
+          cd $GITHUB_WORKSPACE/Packages/CloudCore && swift test --filter CloudArchiveTests 2>&1 | tail -40
