@@ -23,6 +23,13 @@ enum PhoneFiles {
         UserDefaults.standard.set(false, forKey: key)
     }
 
+    /// Показывает папку приложения в «Файлах».
+    static func open(_ folder: URL) {
+        guard var parts = URLComponents(url: folder, resolvingAgainstBaseURL: false) else { return }
+        parts.scheme = "shareddocuments"
+        if let url = parts.url { UIApplication.shared.open(url) }
+    }
+
     /// На сервере что-то изменили из приложения: «Файлы» пусть перечитают открытое.
     static func refresh() {
         guard isOn, let manager = NSFileProviderManager(for: domain) else { return }

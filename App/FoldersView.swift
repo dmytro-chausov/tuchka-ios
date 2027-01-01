@@ -63,7 +63,7 @@ private struct PairRow: View {
                 }
                 Menu {
                     Button(tr("Синхронизировать"), systemImage: "arrow.triangle.2.circlepath") { sync.run(pair) }
-                    Button(tr("Открыть в «Файлах»"), systemImage: "folder", action: openInFiles)
+                    Button(tr("Открыть в «Файлах»"), systemImage: "folder") { PhoneFiles.open(pair.url) }
                     Button(tr("Убрать"), systemImage: "minus.circle", role: .destructive) { removing = true }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(.rect) }
                     .accessibilityLabel(tr("Действия"))
@@ -124,9 +124,4 @@ private struct PairRow: View {
         }
     }
 
-    private func openInFiles() {
-        guard var parts = URLComponents(url: pair.url, resolvingAgainstBaseURL: false) else { return }
-        parts.scheme = "shareddocuments"
-        if let url = parts.url { UIApplication.shared.open(url) }
-    }
 }

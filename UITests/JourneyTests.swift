@@ -468,6 +468,29 @@ final class JourneyTests: XCTestCase {
         snap("44-bar-failed")
     }
 
+    /// «Хранить на iPhone» кладёт файл в видимую папку приложения «Файлы»
+    func test19KeptFiles() {
+        let app = signedIn()
+        XCTAssertTrue(app.staticTexts["Работа"].waitForExistence(timeout: 60))
+        app.staticTexts["Работа"].tap()
+        XCTAssertTrue(app.staticTexts["report-1.txt"].waitForExistence(timeout: 30))
+        app.staticTexts["report-1.txt"].press(forDuration: 1.2)
+        sleep(2)
+        for name in ["Прежние версии", "Ссылка на сервер"] where !app.buttons["Хранить на iPhone"].isHittable && app.buttons[name].exists { app.buttons[name].swipeUp(); sleep(1) }
+        app.buttons["Хранить на iPhone"].tap()
+        sleep(4)
+        app.tabBars.buttons["Аккаунт"].tap()
+        for _ in 0..<4 where !(app.staticTexts["Без интернета"].exists && app.staticTexts["Без интернета"].isHittable) { app.swipeUp() }
+        app.staticTexts["Без интернета"].tap()
+        XCTAssertTrue(app.staticTexts["report-1.txt"].waitForExistence(timeout: 20))
+        snap("50-kept")
+        app.buttons["Открыть в «Файлах»"].tap()
+        let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+        let found = files.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'report-1'")).firstMatch.waitForExistence(timeout: 30)
+        snap("51-in-files")
+        XCTAssertTrue(found, "Файла не видно в «Файлах»")
+    }
+
     /// Карта со многими снимками и испорченными координатами
     func test10Map() {
         let app = signedIn()

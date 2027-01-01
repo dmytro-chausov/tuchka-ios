@@ -182,6 +182,9 @@ final class Session {
         music = MusicPlayer(client: client, offline: offline)
         photoText = PhotoText(client: client, folder: folder)
         contacts = ContactsBackup(client: client, folder: folder)
+        offline.isHidden = { [weak hidden] in hidden?.covers($0) ?? false }
+        hidden.changed = { [weak offline] in offline?.arrange() }
+        offline.arrange()
         music.failed = { [weak app] in app?.show($0) }
         opener.willPlay = { [weak self] in self?.music.pause() }
         uploads.finished = { [weak self] in self?.touch() }

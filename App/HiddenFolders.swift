@@ -17,7 +17,11 @@ final class HiddenFolders {
         var blockedUntil: Date?
     }
 
-    private var state: State { didSet { try? JSONEncoder().encode(state).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } }
+    @ObservationIgnored var changed: () -> Void = {}
+    private var state: State { didSet {
+        if state.folders != oldValue.folders { changed() }
+        try? JSONEncoder().encode(state).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    } }
     private(set) var isOpen = false { didSet { LockScreen.shared.concealsContent = isOpen } }
     private(set) var hasPIN: Bool
     /// Ждёт, пока человек придумает пин-код.

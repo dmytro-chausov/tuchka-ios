@@ -567,3 +567,5 @@
 "Здесь видно, какие файлы отправляются и сколько осталось." = "See which files are being sent and how many are left.";
 "Готовлю файл" = "Preparing the file";
 "В очереди" = "Waiting";
+"изменено на iPhone" = "edited on iPhone";
+"Эти файлы лежат в приложении «Файлы»: «На iPhone», затем «Nextcloud», папка «%@». Правки оттуда на сервер не уходят, для этого есть вкладка «Папки»." = "These files are in the Files app: On My iPhone, then Nextcloud, the “%@” folder. Changes made there aren’t sent to the server; use the Folders tab for that.";
