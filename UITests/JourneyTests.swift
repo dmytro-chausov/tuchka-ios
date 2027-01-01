@@ -396,6 +396,8 @@ final class JourneyTests: XCTestCase {
         password.typeText("secret")
         app.buttons["Открыть"].tap()
         XCTAssertTrue(app.staticTexts["locked"].waitForExistence(timeout: 30), "Архив с паролем не распаковался")
+        // Лист с архивом ещё уезжает с экрана.
+        for _ in 0..<10 where !app.staticTexts["windows"].isHittable { sleep(1) }
         app.staticTexts["windows"].press(forDuration: 1.2)
         for _ in 0..<3 where !app.buttons["Сжать в ZIP"].isHittable { app.swipeUp() }
         app.buttons["Сжать в ZIP"].tap()
