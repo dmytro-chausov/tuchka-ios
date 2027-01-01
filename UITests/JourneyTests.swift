@@ -405,7 +405,10 @@ final class JourneyTests: XCTestCase {
         for _ in 0..<10 where !app.staticTexts["windows"].isHittable { sleep(1) }
         snap("28-after-password")
         app.staticTexts["windows"].press(forDuration: 1.2)
-        for _ in 0..<3 where !app.buttons["Сжать в ZIP"].isHittable { app.swipeUp() }
+        sleep(2)
+        snap("28-menu")
+        // Меню длинное: листаем его само, а не список под ним.
+        for name in ["Переименовать", "Перенести"] where !app.buttons["Сжать в ZIP"].isHittable && app.buttons[name].exists { app.buttons[name].swipeUp(); sleep(1) }
         app.buttons["Сжать в ZIP"].tap()
         XCTAssertTrue(app.staticTexts["windows (2).zip"].waitForExistence(timeout: 30), "ZIP не создан")
         snap("29-packed")
