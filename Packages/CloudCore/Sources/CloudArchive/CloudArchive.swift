@@ -10,6 +10,10 @@ public extension CloudClient {
         let stem = Archive.stem(name)
         // В архиве уже лежит одна папка с его именем: вторую вокруг неё не делаем.
         let strips = all.allSatisfy { $0.path == stem && $0.isFolder || $0.path.hasPrefix(stem + "/") }
+        // Пароль проверяем до того, как на сервере появится папка.
+        if let probe = all.filter({ $0.isEncrypted && !$0.isFolder }).min(by: { $0.size ?? 0 < $1.size ?? 0 }) {
+            try await Archive.extract(file, named: name, password: password, only: [probe.path]) { _, _ in }
+        }
         let root = try await createNewFolder(stem, in: folder)
         let total = Double(max(1, all.reduce(0) { $0 + ($1.size ?? 0) }))
         var made: Set<String> = [""], done = 0.0

@@ -393,7 +393,11 @@ final class JourneyTests: XCTestCase {
         app.buttons["Распаковать рядом"].tap()
         let password = app.secureTextFields.firstMatch
         XCTAssertTrue(password.waitForExistence(timeout: 5))
+        // Пока окошко выезжает, первые буквы теряются.
+        sleep(2)
+        password.tap()
         password.typeText("secret")
+        snap("26-password")
         app.buttons["Открыть"].tap()
         XCTAssertTrue(app.staticTexts["locked"].waitForExistence(timeout: 30), "Архив с паролем не распаковался")
         // Лист с архивом ещё уезжает с экрана.
@@ -404,7 +408,7 @@ final class JourneyTests: XCTestCase {
         for _ in 0..<3 where !app.buttons["Сжать в ZIP"].isHittable { app.swipeUp() }
         app.buttons["Сжать в ZIP"].tap()
         XCTAssertTrue(app.staticTexts["windows (2).zip"].waitForExistence(timeout: 30), "ZIP не создан")
-        snap("26-packed")
+        snap("29-packed")
     }
 
     /// Язык меняется сразу и остаётся после перезапуска

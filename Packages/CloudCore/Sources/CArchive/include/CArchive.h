@@ -14,6 +14,7 @@ int archive_read_support_filter_all(struct archive *);
 int archive_read_support_format_all(struct archive *);
 int archive_read_support_format_raw(struct archive *);
 int archive_read_add_passphrase(struct archive *, const char *);
+int archive_read_set_format_option(struct archive *, const char *module, const char *option, const char *value);
 int archive_read_open_filename(struct archive *, const char *, size_t);
 int archive_read_next_header(struct archive *, struct archive_entry **);
 ssize_t archive_read_data(struct archive *, void *, size_t);

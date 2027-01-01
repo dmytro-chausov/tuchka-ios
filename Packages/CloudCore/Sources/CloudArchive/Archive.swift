@@ -134,6 +134,8 @@ private final class Reader {
         let isSingle = ["gz", "bz2", "xz"].contains(ext) && (short as NSString).pathExtension.lowercased() != "tar"
         singleName = isSingle ? short : nil
         if isSingle { archive_read_support_format_raw(handle) }
+        // Библиотека Apple склеивает файлы со служебными из __MACOSX и на чужих архивах сбивается. Нам они не нужны.
+        archive_read_set_format_option(handle, "zip", "mac-ext", nil)
         if let password { archive_read_add_passphrase(handle, password) }
         guard archive_read_open_filename(handle, file.path, 256 * 1024) == 0 else {
             // Память освободит deinit: к этому месту объект уже собран целиком.
