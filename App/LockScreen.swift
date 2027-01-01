@@ -36,7 +36,7 @@ final class LockScreen {
         asking = true
         Task {
             defer { asking = false }
-            let ok = (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Откройте свои файлы")) ?? false
+            let ok = (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: tr("Откройте свои файлы"))) ?? false
             // Если код-пароль с телефона убрали, проверять нечем: не запираем человека снаружи.
             if ok || !Self.canAuthenticate() { locked = false; hide() }
         }
@@ -61,7 +61,7 @@ private struct LockView: View {
     var body: some View {
         VStack(spacing: 22) {
             Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(.tint)
-            Button("Открыть") { LockScreen.shared.unlock() }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+            Button(tr("Открыть")) { LockScreen.shared.unlock() }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(uiColor: .systemBackground))

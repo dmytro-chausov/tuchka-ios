@@ -41,8 +41,8 @@ final class Documents {
 
     var kinds: [Kind] {
         let known: [(String, String, String, String)] = [
-            ("docx", "Документ Word", "doc.text", "Документ"), ("xlsx", "Таблица Excel", "tablecells", "Таблица"),
-            ("pptx", "Презентация", "rectangle.on.rectangle.angled", "Презентация"), ("md", "Заметка", "note.text", "Заметка"),
+            ("docx", tr("Документ Word"), "doc.text", tr("Документ")), ("xlsx", tr("Таблица Excel"), "tablecells", tr("Таблица")),
+            ("pptx", tr("Презентация"), "rectangle.on.rectangle.angled", tr("Презентация")), ("md", tr("Заметка"), "note.text", tr("Заметка")),
         ]
         return known.compactMap { ext, title, symbol, name in
             editors.creators.first { $0.extension == ext }.map { Kind(creator: $0, title: title, symbol: symbol, fileName: name) }
@@ -106,9 +106,9 @@ struct EditorView: View {
             .overlay {
                 if let problem {
                     ContentUnavailableView {
-                        Label("Документ не открылся", systemImage: "doc.badge.ellipsis")
+                        Label(tr("Документ не открылся"), systemImage: "doc.badge.ellipsis")
                     } description: { Text(problem) } actions: {
-                        Button("Повторить") { Task { await load() } }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        Button(tr("Повторить")) { Task { await load() } }.buttonStyle(.bordered).buttonBorderShape(.capsule)
                     }
                     .background(Color(uiColor: .systemBackground))
                 } else if loading { ProgressView() }
@@ -116,12 +116,12 @@ struct EditorView: View {
             .navigationTitle(RemotePath.name(document.path))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Готово") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Готово")) { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Вид", systemImage: settings.desktopEditor ? "desktopcomputer" : "iphone") {
-                        Picker("Вид", selection: Binding(get: { settings.desktopEditor }, set: { settings.desktopEditor = $0; Task { await load() } })) {
-                            Label("Как на компьютере, с правкой", systemImage: "desktopcomputer").tag(true)
-                            Label("Для телефона", systemImage: "iphone").tag(false)
+                    Menu(tr("Вид"), systemImage: settings.desktopEditor ? "desktopcomputer" : "iphone") {
+                        Picker(tr("Вид"), selection: Binding(get: { settings.desktopEditor }, set: { settings.desktopEditor = $0; Task { await load() } })) {
+                            Label(tr("Как на компьютере, с правкой"), systemImage: "desktopcomputer").tag(true)
+                            Label(tr("Для телефона"), systemImage: "iphone").tag(false)
                         }
                     }
                 }

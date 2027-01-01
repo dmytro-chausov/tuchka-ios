@@ -26,7 +26,7 @@ struct SpaceView: View {
             if let trash, trash > 0 {
                 Button { push(.trash) } label: {
                     HStack {
-                        Label("Корзина", systemImage: "trash")
+                        Label(tr("Корзина"), systemImage: "trash")
                         Spacer()
                         Text(trash.bytes).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -35,7 +35,7 @@ struct SpaceView: View {
                 }
                 .buttonStyle(.plain)
             }
-            Picker("Показать", selection: $page) { ForEach(Page.allCases) { Text($0.rawValue).tag($0) } }
+            Picker(tr("Показать"), selection: $page) { ForEach(Page.allCases) { Text(tr(key: $0.rawValue)).tag($0) } }
                 .pickerStyle(.segmented).listRowSeparator(.hidden)
             switch page {
             case .large:
@@ -49,14 +49,14 @@ struct SpaceView: View {
         .refreshable { await load() }
         .task(id: session.revision) { await load() }
         .task(id: searching) { if searching { await findCopies() } }
-        .navigationTitle("Что занимает место")
+        .navigationTitle(tr("Что занимает место"))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Оставить один файл?", isPresented: Binding(get: { thinning != nil }, set: { if !$0 { thinning = nil } }),
+        .confirmationDialog(tr("Оставить один файл?"), isPresented: Binding(get: { thinning != nil }, set: { if !$0 { thinning = nil } }),
                             titleVisibility: .visible, presenting: thinning) { group in
-            Button("Удалить лишние: \(group.files.count - 1)", role: .destructive) { thin(group) }
-            Button("Отменить", role: .cancel) {}
+            Button(tr("Удалить лишние: \(group.files.count - 1)"), role: .destructive) { thin(group) }
+            Button(tr("Отменить"), role: .cancel) {}
         } message: { group in
-            Text("Останется «\(group.files[0].path)». Остальные уйдут в корзину, оттуда их можно вернуть.")
+            Text(tr("Останется «\(group.files[0].path)». Остальные уйдут в корзину, оттуда их можно вернуть."))
         }
     }
 
@@ -64,21 +64,21 @@ struct SpaceView: View {
         if searching {
             VStack(spacing: 10) {
                 ProgressView(value: progress)
-                Text("Сравниваю файлы на сервере").font(.footnote).foregroundStyle(.secondary)
+                Text(tr("Сравниваю файлы на сервере")).font(.footnote).foregroundStyle(.secondary)
             }
             .padding(.vertical, 12).listRowSeparator(.hidden)
         } else if let copies {
             // Группу, где хоть один файл в скрытой папке, не показываем.
             let shown = copies.filter { session.hidden.visible($0.files).count == $0.files.count }
-            if shown.isEmpty { Text("Одинаковых файлов нет.").foregroundStyle(.secondary).listRowSeparator(.hidden) }
-            else { Text("Можно освободить \(shown.reduce(0) { $0 + $1.extra }.bytes)").font(.headline).listRowSeparator(.hidden) }
+            if shown.isEmpty { Text(tr("Одинаковых файлов нет.")).foregroundStyle(.secondary).listRowSeparator(.hidden) }
+            else { Text(tr("Можно освободить \(shown.reduce(0) { $0 + $1.extra }.bytes)")).font(.headline).listRowSeparator(.hidden) }
             ForEach(shown) { group in
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(group.files) { file in
                         Button { session.opener.open(file) } label: { ItemLabel(item: file, showsPlace: true) }.buttonStyle(.plain)
                     }
                     if group.files.dropFirst().allSatisfy(\.canDelete) {
-                        Button("Оставить один, освободить \(group.extra.bytes)") { thinning = group }
+                        Button(tr("Оставить один, освободить \(group.extra.bytes)")) { thinning = group }
                             .buttonStyle(.bordered).buttonBorderShape(.capsule).font(.subheadline.weight(.semibold))
                     }
                 }
@@ -86,10 +86,10 @@ struct SpaceView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Приложение найдёт одинаковые файлы больше 100 КБ. Сравниваются размер, начало, середина и конец, поэтому большие файлы целиком не скачиваются.")
+                Text(tr("Приложение найдёт одинаковые файлы больше 100 КБ. Сравниваются размер, начало, середина и конец, поэтому большие файлы целиком не скачиваются."))
                     .font(.subheadline).foregroundStyle(.secondary)
                 if let copiesProblem { Text(copiesProblem).font(.subheadline).foregroundStyle(.red) }
-                Button("Найти копии") { searching = true }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                Button(tr("Найти копии")) { searching = true }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
             }
             .padding(.vertical, 8).listRowSeparator(.hidden)
         }

@@ -1,0 +1,7 @@
+"NSPhotoLibraryUsageDescription" = "Застосунок надсилає ваші нові фото й відео на ваш сервер.";
+"NSPhotoLibraryAddUsageDescription" = "Знімки, зроблені в застосунку, зберігаються і у «Фото».";
+"NSCameraUsageDescription" = "Камера потрібна, щоб зняти фото, відео або відсканувати документ на ваш сервер.";
+"NSMicrophoneUsageDescription" = "Мікрофон потрібен для диктофона та відео зі звуком.";
+"NSContactsUsageDescription" = "Якщо ви ввімкнете копію контактів, застосунок збереже їх на вашому сервері.";
+"NSFaceIDUsageDescription" = "Face ID закриває ваші файли від чужих очей.";
+"NSLocalNetworkUsageDescription" = "Застосунок підключається до вашого сервера, він може стояти в домашній мережі.";

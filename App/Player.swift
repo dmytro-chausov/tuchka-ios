@@ -53,7 +53,7 @@ struct ContinueWatching: View {
             .filter { $0.account == session.account.id && $0.length > 600 && session.hidden.visible([$0.item]).count == 1 }.prefix(10)
         if !entries.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Продолжить просмотр").font(.headline).padding(.horizontal, 20)
+                Text(tr("Продолжить просмотр")).font(.headline).padding(.horizontal, 20)
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 12) { ForEach(entries) { card($0) } }.padding(.horizontal, 20)
                 }
@@ -73,7 +73,7 @@ struct ContinueWatching: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .contextMenu { Button("Убрать отсюда", systemImage: "xmark") { Watched.shared.forget(entry) } }
+        .contextMenu { Button(tr("Убрать отсюда"), systemImage: "xmark") { Watched.shared.forget(entry) } }
     }
 }
 

@@ -42,15 +42,15 @@ struct JournalView: View {
         List {
             Section {
                 ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element).font(.caption.monospaced()).textSelection(.enabled) }
-            } footer: { if !lines.isEmpty { Text("Без имён файлов и адреса сервера. Журнал хранится только на этом iPhone.") } }
+            } footer: { if !lines.isEmpty { Text(tr("Без имён файлов и адреса сервера. Журнал хранится только на этом iPhone.")) } }
         }
-        .overlay { if loaded, lines.isEmpty { ContentUnavailableView("Журнал пуст", systemImage: "doc.plaintext", description: Text("Сюда попадут ошибки, если они случатся.")) } }
-        .navigationTitle("Журнал")
+        .overlay { if loaded, lines.isEmpty { ContentUnavailableView(tr("Журнал пуст"), systemImage: "doc.plaintext", description: Text(tr("Сюда попадут ошибки, если они случатся."))) } }
+        .navigationTitle(tr("Журнал"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !lines.isEmpty {
                 ShareLink(item: Journal.shared.file)
-                Button("Очистить", systemImage: "trash") { Journal.shared.clear(); lines = [] }
+                Button(tr("Очистить"), systemImage: "trash") { Journal.shared.clear(); lines = [] }
             }
         }
         .task {

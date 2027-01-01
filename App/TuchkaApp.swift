@@ -49,6 +49,7 @@ struct TuchkaApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var app
+    @Environment(AppSettings.self) private var settings
     @State private var tab = Tab.initial
 
     enum Tab: String {
@@ -66,10 +67,10 @@ struct RootView: View {
         Group {
             if let session = app.session {
                 TabView(selection: $tab) {
-                    FilesTab().tabItem { Label("Файлы", systemImage: "folder.fill") }.tag(Tab.files)
-                    PhotosTab().tabItem { Label("Фото", systemImage: "photo.on.rectangle") }.tag(Tab.photos)
-                    FoldersTab().tabItem { Label("Папки", systemImage: "arrow.triangle.2.circlepath") }.tag(Tab.folders)
-                    SettingsTab().badge(session.notices.items.count).tabItem { Label("Аккаунт", systemImage: "person.crop.circle") }.tag(Tab.me)
+                    FilesTab().tabItem { Label(tr("Файлы"), systemImage: "folder.fill") }.tag(Tab.files)
+                    PhotosTab().tabItem { Label(tr("Фото"), systemImage: "photo.on.rectangle") }.tag(Tab.photos)
+                    FoldersTab().tabItem { Label(tr("Папки"), systemImage: "arrow.triangle.2.circlepath") }.tag(Tab.folders)
+                    SettingsTab().badge(session.notices.items.count).tabItem { Label(tr("Аккаунт"), systemImage: "person.crop.circle") }.tag(Tab.me)
                 }
                 // Раньше окружения: окна, открытые отсюда, тоже должны видеть сессию.
                 .modifier(SessionPresentations(session: session))
@@ -82,13 +83,13 @@ struct RootView: View {
                 .environment(session.documents)
                 .environment(session.offline)
                 .environment(session.notices)
-                .id(session.account.id)
+                .id(session.account.id + settings.language.rawValue)
             } else {
-                LoginView()
+                LoginView().id(settings.language)
             }
         }
-        .alert("Не получилось", isPresented: Binding(get: { app.message != nil }, set: { if !$0 { app.message = nil } })) {
-            Button("Понятно", role: .cancel) {}
+        .alert(tr("Не получилось"), isPresented: Binding(get: { app.message != nil }, set: { if !$0 { app.message = nil } })) {
+            Button(tr("Понятно"), role: .cancel) {}
         } message: { Text(app.message ?? "") }
     }
 }
@@ -123,7 +124,7 @@ private struct SessionPresentations: ViewModifier {
                     VStack(spacing: 14) {
                         ProgressRing(value: opener.progress).frame(width: 54, height: 54)
                         Text(name).font(.subheadline).lineLimit(2).multilineTextAlignment(.center)
-                        Button("Отменить") { opener.cancel() }.font(.subheadline.weight(.semibold))
+                        Button(tr("Отменить")) { opener.cancel() }.font(.subheadline.weight(.semibold))
                     }
                     .padding(22)
                     .frame(width: 230)
@@ -144,8 +145,8 @@ private struct ScannerOrNote: View {
         if ScannerView.isAvailable { ScannerView(done: done).ignoresSafeArea() }
         else {
             ContentUnavailableView {
-                Label("Сканер недоступен", systemImage: "doc.viewfinder")
-            } description: { Text("На этом устройстве нет подходящей камеры.") } actions: { Button("Закрыть") { done(nil) } }
+                Label(tr("Сканер недоступен"), systemImage: "doc.viewfinder")
+            } description: { Text(tr("На этом устройстве нет подходящей камеры.")) } actions: { Button(tr("Закрыть")) { done(nil) } }
         }
     }
 }

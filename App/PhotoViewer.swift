@@ -54,13 +54,13 @@ struct PhotoViewer: View {
     private var bar: some View {
         VStack {
             HStack(spacing: 12) {
-                button("Закрыть", "xmark") { dismiss() }
+                button(tr("Закрыть"), "xmark") { dismiss() }
                 VStack(spacing: 1) {
                     Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                     if item.modified != .distantPast { Text(item.modified.formatted(date: .long, time: .shortened)).font(.caption).foregroundStyle(.secondary) }
                 }
                 .frame(maxWidth: .infinity)
-                button("Отправить файл", "square.and.arrow.up") { send() }.disabled(preparing).opacity(preparing ? 0.5 : 1)
+                button(tr("Отправить файл"), "square.and.arrow.up") { send() }.disabled(preparing).opacity(preparing ? 0.5 : 1)
             }
             .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)
             .foregroundStyle(.white)
@@ -108,7 +108,7 @@ private struct PhotoPage: View {
             if let problem {
                 VStack(spacing: 12) {
                     Text(problem).multilineTextAlignment(.center)
-                    Button("Повторить") { self.problem = nil; attempt += 1 }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    Button(tr("Повторить")) { self.problem = nil; attempt += 1 }.buttonStyle(.bordered).buttonBorderShape(.capsule)
                 }
                 .font(.subheadline).foregroundStyle(.white).padding(18).background(.ultraThinMaterial, in: .rect(cornerRadius: 20)).padding(30)
             }
@@ -137,7 +137,7 @@ private struct PhotoPage: View {
             let full = await Self.decode(file)
             guard !Task.isCancelled else { return }
             if let full { image = full; sharp = true }
-            else { problem = image == nil ? "Этот снимок не открывается." : nil; sharp = true }
+            else { problem = image == nil ? tr("Этот снимок не открывается.") : nil; sharp = true }
         } catch { if !error.isCancellation, !Task.isCancelled { problem = error.russian } }
     }
 

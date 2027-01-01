@@ -227,13 +227,13 @@ struct MusicView: View {
         List {
             if query.isEmpty {
                 if !items.isEmpty {
-                    Button("Перемешать всё", systemImage: "shuffle") { session.music.play(session.hidden.visible(items).shuffled()) }.font(.body.weight(.semibold))
+                    Button(tr("Перемешать всё"), systemImage: "shuffle") { session.music.play(session.hidden.visible(items).shuffled()) }.font(.body.weight(.semibold))
                 }
                 ForEach(albums) { album in
                     NavigationLink { SongList(folder: album.id, songs: album.songs) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(album.id.isEmpty ? "Файлы" : RemotePath.name(album.id)).font(.body.weight(.semibold)).lineLimit(1)
-                            Text(plural(album.songs.count, "песня", "песни", "песен")).font(.footnote).foregroundStyle(.secondary)
+                            Text(album.id.isEmpty ? tr("Файлы") : RemotePath.name(album.id)).font(.body.weight(.semibold)).lineLimit(1)
+                            Text(plural(album.songs.count, tr("песня"), tr("песни"), tr("песен"))).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -246,12 +246,12 @@ struct MusicView: View {
         .overlay {
             if items.isEmpty {
                 if !loaded { ProgressView() }
-                else if let problem { ContentUnavailableView("Не получилось", systemImage: "wifi.exclamationmark", description: Text(problem)) }
-                else { ContentUnavailableView("Музыки пока нет", systemImage: "music.note", description: Text("Загрузите на сервер MP3, M4A или FLAC, и они появятся здесь.")) }
+                else if let problem { ContentUnavailableView(tr("Не получилось"), systemImage: "wifi.exclamationmark", description: Text(problem)) }
+                else { ContentUnavailableView(tr("Музыки пока нет"), systemImage: "music.note", description: Text(tr("Загрузите на сервер MP3, M4A или FLAC, и они появятся здесь."))) }
             }
         }
-        .searchable(text: $text, prompt: "Песня или папка")
-        .navigationTitle("Музыка")
+        .searchable(text: $text, prompt: tr("Песня или папка"))
+        .navigationTitle(tr("Музыка"))
         .navigationBarTitleDisplayMode(.inline)
         .modifier(MiniPlayer())
         .refreshable { await load() }
@@ -278,14 +278,14 @@ private struct SongList: View {
     var body: some View {
         List {
             HStack(spacing: 12) {
-                Button { session.music.play(songs) } label: { Label("Слушать", systemImage: "play.fill").frame(maxWidth: .infinity) }
-                Button { session.music.play(songs.shuffled()) } label: { Label("Перемешать", systemImage: "shuffle").frame(maxWidth: .infinity) }
+                Button { session.music.play(songs) } label: { Label(tr("Слушать"), systemImage: "play.fill").frame(maxWidth: .infinity) }
+                Button { session.music.play(songs.shuffled()) } label: { Label(tr("Перемешать"), systemImage: "shuffle").frame(maxWidth: .infinity) }
             }
             .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large).font(.subheadline.weight(.semibold)).listRowSeparator(.hidden)
             ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in SongRow(song: song) { session.music.play(songs, from: index) } }
         }
         .listStyle(.plain)
-        .navigationTitle(folder.isEmpty ? "Файлы" : RemotePath.name(folder))
+        .navigationTitle(folder.isEmpty ? tr("Файлы") : RemotePath.name(folder))
         .navigationBarTitleDisplayMode(.inline)
         .modifier(MiniPlayer())
     }
@@ -310,7 +310,7 @@ private struct SongRow: View {
         .buttonStyle(.plain)
         .contextMenu {
             let saved = session.offline.contains(song)
-            Button(saved ? "Убрать с iPhone" : "Слушать без интернета", systemImage: saved ? "xmark.circle" : "arrow.down.circle") { session.offline.toggle(song) }
+            Button(saved ? tr("Убрать с iPhone") : tr("Слушать без интернета"), systemImage: saved ? "xmark.circle" : "arrow.down.circle") { session.offline.toggle(song) }
         }
     }
 }
@@ -337,8 +337,8 @@ private struct MiniPlayer: ViewModifier {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        Button(session.music.playing ? "Пауза" : "Играть", systemImage: session.music.playing ? "pause.fill" : "play.fill") { session.music.toggle() }
-                        Button("Следующая", systemImage: "forward.fill") { session.music.next() }
+                        Button(session.music.playing ? tr("Пауза") : tr("Играть"), systemImage: session.music.playing ? "pause.fill" : "play.fill") { session.music.toggle() }
+                        Button(tr("Следующая"), systemImage: "forward.fill") { session.music.next() }
                     }
                     .labelStyle(.iconOnly).font(.title3)
                     .padding(10).background(.regularMaterial, in: .rect(cornerRadius: 18)).padding(.horizontal, 12).padding(.bottom, 6)
@@ -378,11 +378,11 @@ private struct NowPlaying: View {
                     .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             }
             HStack(spacing: 48) {
-                Button("Предыдущая", systemImage: "backward.fill") { music.previous() }.font(.title)
-                Button(music.playing ? "Пауза" : "Играть", systemImage: music.playing ? "pause.circle.fill" : "play.circle.fill") { music.toggle() }.font(.system(size: 66))
-                Button("Следующая", systemImage: "forward.fill") { music.next() }.font(.title)
+                Button(tr("Предыдущая"), systemImage: "backward.fill") { music.previous() }.font(.title)
+                Button(music.playing ? tr("Пауза") : tr("Играть"), systemImage: music.playing ? "pause.circle.fill" : "play.circle.fill") { music.toggle() }.font(.system(size: 66))
+                Button(tr("Следующая"), systemImage: "forward.fill") { music.next() }.font(.title)
             }
-            Toggle("Повторять", systemImage: "repeat", isOn: $music.repeats).toggleStyle(.button)
+            Toggle(tr("Повторять"), systemImage: "repeat", isOn: $music.repeats).toggleStyle(.button)
             Spacer(minLength: 0)
         }
         .labelStyle(.iconOnly).padding(.horizontal, 28)

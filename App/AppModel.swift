@@ -22,6 +22,7 @@ final class AppModel {
         #if DEBUG
         DemoLogin.apply()
         #endif
+        SyncEngine.conflictWord = tr("конфликт")
         restore()
         Self.current = self
     }
@@ -54,7 +55,7 @@ final class AppModel {
     func switchTo(_ account: Account) {
         guard account.id != session?.account.id else { return }
         guard let password = Keychain.password(for: account.id) else {
-            message = "Ключ этого аккаунта потерян. Войдите в него заново."
+            message = tr("Ключ этого аккаунта потерян. Войдите в него заново.")
             AppSettings.shared.accounts.removeAll { $0.id == account.id }
             return
         }
@@ -131,7 +132,7 @@ final class AppModel {
 
     func show(_ error: Error) {
         guard !error.isCancellation else { return }
-        Journal.shared.write("Действие", error)
+        Journal.shared.write(tr("Действие"), error)
         message = error.russian
     }
 }
@@ -222,7 +223,7 @@ final class Session {
 
     /// Вход для «Поделиться», виджетов и «Файлов».
     func tellExtensions() {
-        SharedLogin.write(.init(account: account, accent: AppSettings.shared.accent.rawValue, hidden: hidden.folders.map(\.path)))
+        SharedLogin.write(.init(account: account, accent: AppSettings.shared.accent.rawValue, hidden: hidden.folders.map(\.path), language: Words.chosen))
         WidgetCenter.shared.reloadAllTimelines()
     }
 

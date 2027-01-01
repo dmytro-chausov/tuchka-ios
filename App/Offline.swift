@@ -75,7 +75,7 @@ final class OfflineStore {
                 } catch {
                     if error.isCancellation { return }
                     problems[saved.id] = error.russian
-                    Journal.shared.write("Без интернета", error)
+                    Journal.shared.write(tr("Без интернета"), error)
                     if error is URLError { break }
                 }
             }
@@ -123,12 +123,12 @@ struct OfflineView: View {
         .listStyle(.plain)
         .overlay {
             if items.isEmpty {
-                ContentUnavailableView("Пока пусто", systemImage: "arrow.down.circle",
-                                       description: Text("В меню файла выберите «Хранить на iPhone», и он откроется даже без интернета."))
+                ContentUnavailableView(tr("Пока пусто"), systemImage: "arrow.down.circle",
+                                       description: Text(tr("В меню файла выберите «Хранить на iPhone», и он откроется даже без интернета.")))
             }
         }
         .refreshable { offline.refresh(); await offline.wait() }
-        .navigationTitle("Без интернета")
+        .navigationTitle(tr("Без интернета"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

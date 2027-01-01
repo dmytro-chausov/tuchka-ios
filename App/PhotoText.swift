@@ -104,21 +104,21 @@ struct PhotoTextSettings: View {
         let reader = session.photoText
         Form {
             Section {
-                Toggle("Искать текст на снимках", isOn: Binding(get: { settings.readsPhotoText }, set: {
+                Toggle(tr("Искать текст на снимках"), isOn: Binding(get: { settings.readsPhotoText }, set: {
                     settings.readsPhotoText = $0
                     if $0 { reader.start() } else { reader.stop() }
                 }))
-            } footer: { Text("Текст распознаёт сам iPhone, никуда он не отправляется. Потом чек или документ можно найти в «Поиске» по словам на снимке. Просматриваются папки, выбранные для «Фото».") }
+            } footer: { Text(tr("Текст распознаёт сам iPhone, никуда он не отправляется. Потом чек или документ можно найти в «Поиске» по словам на снимке. Просматриваются папки, выбранные для «Фото».")) }
             if settings.readsPhotoText {
                 Section {
-                    LabeledContent("Просмотрено снимков", value: reader.seenCount.formatted())
-                    if reader.running { HStack { Text("Просматриваю"); Spacer(); ProgressView() } } else { Button("Проверить новые") { reader.start() } }
+                    LabeledContent(tr("Просмотрено снимков"), value: reader.seenCount.formatted())
+                    if reader.running { HStack { Text(tr("Просматриваю")); Spacer(); ProgressView() } } else { Button(tr("Проверить новые")) { reader.start() } }
                     if let problem = reader.problem { Text(problem).foregroundStyle(.secondary) }
-                    Button("Стереть распознанное", role: .destructive) { settings.readsPhotoText = false; reader.forget() }
-                } footer: { Text("Первый раз это долго и расходует батарею. Работает, пока приложение открыто, и продолжает с того же места.") }
+                    Button(tr("Стереть распознанное"), role: .destructive) { settings.readsPhotoText = false; reader.forget() }
+                } footer: { Text(tr("Первый раз это долго и расходует батарею. Работает, пока приложение открыто, и продолжает с того же места.")) }
             }
         }
-        .navigationTitle("Текст на снимках")
+        .navigationTitle(tr("Текст на снимках"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -24,12 +24,12 @@ struct DetailsView: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                Picker("Раздел", selection: $page) { ForEach(pages) { Text($0.rawValue).tag($0) } }
+                Picker(tr("Раздел"), selection: $page) { ForEach(pages) { Text(tr(key: $0.rawValue)).tag($0) } }
                     .pickerStyle(.segmented).padding(.horizontal, 20).padding(.vertical, 8).background(.bar)
             }
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() } } }
         }
     }
 }
@@ -53,17 +53,17 @@ private struct AccessPage: View {
             if item.canShare {
                 Section {
                     ForEach(links) { link in
-                        NavigationLink { ShareEditor(share: link, item: item, changed: load) } label: { row(link, symbol: "link", title: link.label.isEmpty ? "Ссылка" : link.label) }
+                        NavigationLink { ShareEditor(share: link, item: item, changed: load) } label: { row(link, symbol: "link", title: link.label.isEmpty ? tr("Ссылка") : link.label) }
                     }
-                    Button("Создать ссылку", systemImage: "plus") { act { _ = try await $0.createLink(item.path) } }
-                } header: { Text("По ссылке") } footer: { Text("Ссылку откроет любой, у кого она есть. Пароль и срок можно задать, нажав на неё.") }
-                Section("Люди на сервере") {
+                    Button(tr("Создать ссылку"), systemImage: "plus") { act { _ = try await $0.createLink(item.path) } }
+                } header: { Text(tr("По ссылке")) } footer: { Text(tr("Ссылку откроет любой, у кого она есть. Пароль и срок можно задать, нажав на неё.")) }
+                Section(tr("Люди на сервере")) {
                     ForEach(people) { share in
                         NavigationLink { ShareEditor(share: share, item: item, changed: load) } label: {
                             row(share, symbol: share.kind == .group || share.kind == .team ? "person.2.fill" : "person.fill", title: share.recipient)
                         }
                     }
-                    TextField("Имя человека или группы", text: $search).autocorrectionDisabled()
+                    TextField(tr("Имя человека или группы"), text: $search).autocorrectionDisabled()
                     ForEach(found) { target in
                         Button {
                             search = ""
@@ -72,7 +72,7 @@ private struct AccessPage: View {
                     }
                 }
             } else {
-                Section { Text("Владелец не разрешил делиться этим дальше.").foregroundStyle(.secondary) }
+                Section { Text(tr("Владелец не разрешил делиться этим дальше.")).foregroundStyle(.secondary) }
             }
         }
         .disabled(busy)
@@ -97,9 +97,9 @@ private struct AccessPage: View {
     }
 
     private func detail(_ share: Share) -> String {
-        var parts = [share.permissions.contains(.update) ? "Можно менять" : "Только просмотр"]
-        if share.hasPassword { parts.append("с паролем") }
-        if let day = share.expires.flatMap(ShareEditor.day) { parts.append("до " + day.formatted(date: .abbreviated, time: .omitted)) }
+        var parts = [share.permissions.contains(.update) ? tr("Можно менять") : tr("Только просмотр")]
+        if share.hasPassword { parts.append(tr("с паролем")) }
+        if let day = share.expires.flatMap(ShareEditor.day) { parts.append(tr("до ") + day.formatted(date: .abbreviated, time: .omitted)) }
         return parts.joined(separator: ", ")
     }
 
@@ -127,9 +127,9 @@ private extension Error {
     /// Отказ при выдаче доступа почти всегда означает правило сервера.
     var sharing: String {
         switch self as? CloudError {
-        case .forbidden: "Сервер не разрешил. Возможно, ссылки на нём запрещены или нужен пароль."
-        case .http(400): "Сервер не принял настройку. Возможно, пароль слишком простой."
-        case .notFound: "На сервере выключен общий доступ."
+        case .forbidden: tr("Сервер не разрешил. Возможно, ссылки на нём запрещены или нужен пароль.")
+        case .http(400): tr("Сервер не принял настройку. Возможно, пароль слишком простой.")
+        case .notFound: tr("На сервере выключен общий доступ.")
         default: russian
         }
     }
@@ -167,36 +167,36 @@ private struct ShareEditor: View {
             if let problem { Section { Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.red) } }
             if let link = share.link {
                 Section {
-                    ShareLink(item: link) { Label("Отправить ссылку", systemImage: "square.and.arrow.up") }
-                    Button("Скопировать", systemImage: "doc.on.doc") { UIPasteboard.general.url = link }
+                    ShareLink(item: link) { Label(tr("Отправить ссылку"), systemImage: "square.and.arrow.up") }
+                    Button(tr("Скопировать"), systemImage: "doc.on.doc") { UIPasteboard.general.url = link }
                 }
-                Section { TextField("Название ссылки", text: $label) }
+                Section { TextField(tr("Название ссылки"), text: $label) }
             }
             Section {
-                Toggle(item.isFolder ? "Можно менять и добавлять файлы" : "Можно менять", isOn: $editable)
+                Toggle(item.isFolder ? tr("Можно менять и добавлять файлы") : tr("Можно менять"), isOn: $editable)
                 if share.kind == .link {
-                    Toggle("Спрятать кнопку скачивания", isOn: $hidesDownload)
-                    Toggle("Пароль", isOn: $protected)
-                    if protected { SecureField(share.hasPassword ? "Прежний пароль, можно сменить" : "Новый пароль", text: $password).textContentType(.newPassword) }
+                    Toggle(tr("Спрятать кнопку скачивания"), isOn: $hidesDownload)
+                    Toggle(tr("Пароль"), isOn: $protected)
+                    if protected { SecureField(share.hasPassword ? tr("Прежний пароль, можно сменить") : tr("Новый пароль"), text: $password).textContentType(.newPassword) }
                 }
-                Toggle("Срок действия", isOn: $expires)
-                if expires { DatePicker("Последний день", selection: $until, in: Date.now..., displayedComponents: .date) }
+                Toggle(tr("Срок действия"), isOn: $expires)
+                if expires { DatePicker(tr("Последний день"), selection: $until, in: Date.now..., displayedComponents: .date) }
             }
-            Section("Сообщение") { TextField("Увидит тот, кому открыт доступ", text: $note, axis: .vertical) }
+            Section(tr("Сообщение")) { TextField(tr("Увидит тот, кому открыт доступ"), text: $note, axis: .vertical) }
             Section {
-                Button("Закрыть доступ", role: .destructive) { removing = true }
-                    .confirmationDialog("Закрыть доступ?", isPresented: $removing, titleVisibility: .visible) {
-                        Button("Закрыть", role: .destructive) { act { try await $0.remove(share) } }
-                        Button("Отменить", role: .cancel) {}
-                    } message: { Text(share.kind == .link ? "Ссылка сразу перестанет работать." : "Человек больше не увидит этот файл.") }
+                Button(tr("Закрыть доступ"), role: .destructive) { removing = true }
+                    .confirmationDialog(tr("Закрыть доступ?"), isPresented: $removing, titleVisibility: .visible) {
+                        Button(tr("Закрыть доступ"), role: .destructive) { act { try await $0.remove(share) } }
+                        Button(tr("Отменить"), role: .cancel) {}
+                    } message: { Text(share.kind == .link ? tr("Ссылка сразу перестанет работать.") : tr("Человек больше не увидит этот файл.")) }
             }
         }
         .disabled(busy)
-        .navigationTitle(share.kind == .link ? "Ссылка" : share.recipient)
+        .navigationTitle(share.kind == .link ? tr("Ссылка") : share.recipient)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Сохранить") { act { [changes] in try await $0.update(share, changes) } }
+                Button(tr("Сохранить")) { act { [changes] in try await $0.update(share, changes) } }
                     .disabled(protected && !share.hasPassword && password.isEmpty)
             }
         }
@@ -257,10 +257,10 @@ private struct VersionsPage: View {
                     Text([version.label, version.size.bytes].filter { !$0.isEmpty }.joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Menu("Действия", systemImage: "ellipsis") {
-                    Button("Посмотреть", systemImage: "eye") { close(); session.opener.open(version, of: item) }
+                Menu(tr("Действия"), systemImage: "ellipsis") {
+                    Button(tr("Посмотреть"), systemImage: "eye") { close(); session.opener.open(version, of: item) }
                     if item.permissions.isEmpty || item.permissions.contains("W") {
-                        Button("Вернуть эту версию", systemImage: "arrow.uturn.backward") { chosen = version }
+                        Button(tr("Вернуть эту версию"), systemImage: "arrow.uturn.backward") { chosen = version }
                     }
                 }
                 .labelStyle(.iconOnly).frame(width: 44, height: 44)
@@ -269,16 +269,16 @@ private struct VersionsPage: View {
         .overlay {
             if versions.isEmpty {
                 if !loaded { ProgressView() }
-                else { ContentUnavailableView(problem ?? "Прежних версий нет", systemImage: "clock.arrow.circlepath",
-                                              description: Text(problem == nil ? "Сервер сохранит их, когда файл поменяется." : "")) }
+                else { ContentUnavailableView(problem ?? tr("Прежних версий нет"), systemImage: "clock.arrow.circlepath",
+                                              description: Text(problem == nil ? tr("Сервер сохранит их, когда файл поменяется.") : "")) }
             }
         }
         .task { await load() }
-        .confirmationDialog("Вернуть эту версию?", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+        .confirmationDialog(tr("Вернуть эту версию?"), isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
                             titleVisibility: .visible, presenting: chosen) { version in
-            Button("Вернуть") { session.perform { try await $0.restore(version, of: item) }; close() }
-            Button("Отменить", role: .cancel) {}
-        } message: { _ in Text("Нынешняя тоже сохранится в этом списке.") }
+            Button(tr("Вернуть")) { session.perform { try await $0.restore(version, of: item) }; close() }
+            Button(tr("Отменить"), role: .cancel) {}
+        } message: { _ in Text(tr("Нынешняя тоже сохранится в этом списке.")) }
     }
 
     private func load() async {
@@ -312,22 +312,22 @@ private struct CommentsPage: View {
                 }
                 .swipeActions(allowsFullSwipe: false) {
                     if comment.author == session.account.userID {
-                        Button("Удалить", systemImage: "trash") { act { try await $0.deleteComment(comment, on: item) } }.tint(.red)
+                        Button(tr("Удалить"), systemImage: "trash") { act { try await $0.deleteComment(comment, on: item) } }.tint(.red)
                     }
                 }
             }
         }
         .overlay {
             if comments.isEmpty, problem == nil {
-                if loaded { ContentUnavailableView("Комментариев нет", systemImage: "text.bubble", description: Text("Их видят все, у кого есть доступ к файлу.")) }
+                if loaded { ContentUnavailableView(tr("Комментариев нет"), systemImage: "text.bubble", description: Text(tr("Их видят все, у кого есть доступ к файлу."))) }
                 else { ProgressView() }
             }
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
-                TextField("Комментарий", text: $text, axis: .vertical).lineLimit(1...4)
+                TextField(tr("Комментарий"), text: $text, axis: .vertical).lineLimit(1...4)
                     .padding(.horizontal, 16).padding(.vertical, 10).background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 22))
-                Button("Отправить", systemImage: "arrow.up.circle.fill") {
+                Button(tr("Отправить"), systemImage: "arrow.up.circle.fill") {
                     act { [text] in try await $0.addComment(text, on: item); await MainActor.run { self.text = "" } }
                 }
                 .labelStyle(.iconOnly).font(.title)

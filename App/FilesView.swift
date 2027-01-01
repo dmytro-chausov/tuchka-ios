@@ -71,10 +71,10 @@ private struct UploadBanner: View {
             ProgressRing(value: progress).frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(remaining > 1 ? "Отправляю, осталось \(remaining)" : "Отправляю на сервер").font(.caption).foregroundStyle(.secondary)
+                Text(remaining > 1 ? tr("Отправляю, осталось \(remaining)") : tr("Отправляю на сервер")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Остановить", systemImage: "xmark", action: stop).labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
+            Button(tr("Остановить"), systemImage: "xmark", action: stop).labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
         }
         .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
         .background(.regularMaterial, in: .capsule)
@@ -183,18 +183,18 @@ struct FolderView: View {
                 if !model.loaded { ProgressView() }
                 else if let problem = model.problem {
                     ContentUnavailableView {
-                        Label("Папка не открылась", systemImage: "wifi.exclamationmark")
+                        Label(tr("Папка не открылась"), systemImage: "wifi.exclamationmark")
                     } description: { Text(problem) } actions: {
-                        Button("Повторить") { Task { await reload() } }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        Button(tr("Повторить")) { Task { await reload() } }.buttonStyle(.bordered).buttonBorderShape(.capsule)
                     }
                 } else if !isRoot {
-                    ContentUnavailableView("Здесь пока пусто", systemImage: "folder", description: Text("Добавьте файлы кнопкой с плюсом."))
+                    ContentUnavailableView(tr("Здесь пока пусто"), systemImage: "folder", description: Text(tr("Добавьте файлы кнопкой с плюсом.")))
                 }
             }
         }
         .refreshable { await reload() }
         .task(id: session.revision) { await reload() }
-        .navigationTitle(isRoot ? "Файлы" : RemotePath.name(model.path))
+        .navigationTitle(isRoot ? tr("Файлы") : RemotePath.name(model.path))
         .navigationBarTitleDisplayMode(isRoot ? .large : .inline)
         .safeAreaInset(edge: .bottom) {
             if let selection { SelectionBar(items: items.filter { selection.contains($0.id) }, finish: { self.selection = nil }) }
@@ -204,9 +204,9 @@ struct FolderView: View {
         .toolbar {
             if let selection {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(selection.count == items.count ? "Снять все" : "Все") { self.selection = selection.count == items.count ? [] : Set(items.map(\.id)) }
+                    Button(selection.count == items.count ? tr("Снять все") : tr("Все")) { self.selection = selection.count == items.count ? [] : Set(items.map(\.id)) }
                 }
-                ToolbarItem(placement: .topBarTrailing) { Button("Готово") { self.selection = nil }.fontWeight(.semibold) }
+                ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { self.selection = nil }.fontWeight(.semibold) }
             } else { tools(hasItems: !items.isEmpty) }
         }
         .fullScreenCover(item: $capture) { kind in
@@ -219,15 +219,15 @@ struct FolderView: View {
             .ignoresSafeArea()
         }
         .sheet(isPresented: $recording) { RecorderView(done: captured) }
-        .alert("Новая папка", isPresented: $naming) {
-            TextField("Название", text: $newName)
-            Button("Создать") { create() }
-            Button("Отменить", role: .cancel) {}
+        .alert(tr("Новая папка"), isPresented: $naming) {
+            TextField(tr("Название"), text: $newName)
+            Button(tr("Создать")) { create() }
+            Button(tr("Отменить"), role: .cancel) {}
         }
         .alert(kind?.title ?? "", isPresented: Binding(get: { kind != nil }, set: { if !$0 { kind = nil } }), presenting: kind) { kind in
-            TextField("Название", text: $newName)
-            Button("Создать") { Task { await session.documents.create(kind, named: newName, in: model.path) } }
-            Button("Отменить", role: .cancel) {}
+            TextField(tr("Название"), text: $newName)
+            Button(tr("Создать")) { Task { await session.documents.create(kind, named: newName, in: model.path) } }
+            Button(tr("Отменить"), role: .cancel) {}
         }
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { session.uploads.add(files: urls, to: model.path) }
@@ -243,13 +243,13 @@ struct FolderView: View {
     @ToolbarContentBuilder private func tools(hasItems: Bool) -> some ToolbarContent {
         if !revealsHidden {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Поиск", systemImage: "magnifyingglass") { push(.search) }
+                Button(tr("Поиск"), systemImage: "magnifyingglass") { push(.search) }
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Menu("Добавить", systemImage: "plus") {
+            Menu(tr("Добавить"), systemImage: "plus") {
                 if !session.documents.kinds.isEmpty {
-                    Section("Создать") {
+                    Section(tr("Создать")) {
                         ForEach(session.documents.kinds) { item in
                             Button(item.title, systemImage: item.symbol) { newName = item.fileName; kind = item }
                         }
@@ -257,16 +257,16 @@ struct FolderView: View {
                     .disabled(model.folder?.canCreateInside == false)
                 }
                 Section {
-                    Button("Фото и видео", systemImage: "photo") { choosingPhotos = true }
-                    Button("Файлы", systemImage: "doc") { choosingFiles = true }
-                    if CameraView.isAvailable { Button("Снять на камеру", systemImage: "camera") { capture = .camera } }
-                    if ScannerView.isAvailable { Button("Отсканировать в PDF", systemImage: "doc.viewfinder") { capture = .scanner } }
-                    Button("Записать голос", systemImage: "mic") { recording = true }
-                    Button("Новая папка", systemImage: "folder.badge.plus") { newName = ""; naming = true }
+                    Button(tr("Фото и видео"), systemImage: "photo") { choosingPhotos = true }
+                    Button(tr("Файлы"), systemImage: "doc") { choosingFiles = true }
+                    if CameraView.isAvailable { Button(tr("Снять на камеру"), systemImage: "camera") { capture = .camera } }
+                    if ScannerView.isAvailable { Button(tr("Отсканировать в PDF"), systemImage: "doc.viewfinder") { capture = .scanner } }
+                    Button(tr("Записать голос"), systemImage: "mic") { recording = true }
+                    Button(tr("Новая папка"), systemImage: "folder.badge.plus") { newName = ""; naming = true }
                 }
                 .disabled(model.folder?.canCreateInside == false)
-                if hasItems { Button("Выбрать файлы", systemImage: "checkmark.circle") { selection = [] } }
-                Picker("Порядок", selection: Bindable(settings).sorting) {
+                if hasItems { Button(tr("Выбрать файлы"), systemImage: "checkmark.circle") { selection = [] } }
+                Picker(tr("Порядок"), selection: Bindable(settings).sorting) {
                     ForEach(AppSettings.Sorting.allCases) { Text($0.title).tag($0) }
                 }
             }
@@ -333,10 +333,10 @@ struct ItemLabel: View {
                 HStack(spacing: 5) {
                     Text(item.name).font(.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                     if item.isFavorite {
-                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(settings.accent.extra).accessibilityLabel("В избранном")
+                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(settings.accent.extra).accessibilityLabel(tr("В избранном"))
                     }
                     if offline.contains(item) {
-                        Image(systemName: "arrow.down.circle.fill").font(.caption2).foregroundStyle(.tint).accessibilityLabel("Хранится на iPhone")
+                        Image(systemName: "arrow.down.circle.fill").font(.caption2).foregroundStyle(.tint).accessibilityLabel(tr("Хранится на iPhone"))
                     }
                 }
                 Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
@@ -351,9 +351,9 @@ struct ItemLabel: View {
     private var detail: String {
         if showsPlace {
             let parent = RemotePath.parent(item.path)
-            return parent.isEmpty ? "Файлы" : parent
+            return parent.isEmpty ? tr("Файлы") : parent
         }
-        if item.isFolder { return item.childCount.map { $0 == 0 ? "Пусто" : plural($0, "объект", "объекта", "объектов") } ?? item.size.bytes }
+        if item.isFolder { return item.childCount.map { $0 == 0 ? tr("Пусто") : plural($0, tr("объект"), tr("объекта"), tr("объектов")) } ?? item.size.bytes }
         return item.size.bytes + ", " + item.modified.formatted(date: .abbreviated, time: .omitted)
     }
 }
@@ -389,28 +389,28 @@ private struct SelectionBar: View {
     var body: some View {
         let files = items.filter { !$0.isFolder }
         HStack {
-            button("Отправить", "square.and.arrow.up", files.isEmpty || files.count != items.count) { session.opener.send(files); finish() }
-            button("Перенести", "folder", !items.allSatisfy(\.canMove)) { moving = true }
-            button("В избранное", "star", false) {
+            button(tr("Отправить"), "square.and.arrow.up", files.isEmpty || files.count != items.count) { session.opener.send(files); finish() }
+            button(tr("Перенести"), "folder", !items.allSatisfy(\.canMove)) { moving = true }
+            button(tr("В избранное"), "star", false) {
                 each { client, item in try await client.setFavorite(item.path, true) }
             }
-            button("На iPhone", "arrow.down.circle", files.isEmpty || files.count != items.count) { session.offline.add(files); finish() }
-            button("В ZIP", "doc.zipper", false) { session.compress(items); finish() }
-            button("Удалить", "trash", !items.allSatisfy(\.canDelete)) { deleting = true }
+            button(tr("На iPhone"), "arrow.down.circle", files.isEmpty || files.count != items.count) { session.offline.add(files); finish() }
+            button(tr("В ZIP"), "doc.zipper", false) { session.compress(items); finish() }
+            button(tr("Удалить"), "trash", !items.allSatisfy(\.canDelete)) { deleting = true }
         }
         .disabled(items.isEmpty)
         .padding(.horizontal, 8).padding(.vertical, 8)
         .background(.regularMaterial, in: .rect(cornerRadius: 26))
         .padding(.horizontal, 16).padding(.bottom, 8)
         .transition(.move(edge: .bottom).combined(with: .opacity))
-        .confirmationDialog("Удалить \(plural(items.count, "объект", "объекта", "объектов"))?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Удалить", role: .destructive) { each { client, item in try await client.delete(item.path) } }
-            Button("Отменить", role: .cancel) {}
-        } message: { Text("Удалится и на сервере. Вернуть можно из корзины.") }
+        .confirmationDialog(tr("Удалить \(plural(items.count, tr("объект"), tr("объекта"), tr("объектов")))?"), isPresented: $deleting, titleVisibility: .visible) {
+            Button(tr("Удалить"), role: .destructive) { each { client, item in try await client.delete(item.path) } }
+            Button(tr("Отменить"), role: .cancel) {}
+        } message: { Text(tr("Удалится и на сервере. Вернуть можно из корзины.")) }
         .sheet(isPresented: $moving) {
-            FolderPicker(title: "Куда перенести", action: "Перенести сюда", obstacle: { target in
-                if items.contains(where: { RemotePath.parent($0.path) == target }) { return "Файлы уже в этой папке." }
-                if items.contains(where: { $0.path == target || RemotePath.isInside(target, $0.path) }) { return "Папку нельзя перенести в неё же." }
+            FolderPicker(title: tr("Куда перенести"), action: tr("Перенести сюда"), obstacle: { target in
+                if items.contains(where: { RemotePath.parent($0.path) == target }) { return tr("Файлы уже в этой папке.") }
+                if items.contains(where: { $0.path == target || RemotePath.isInside(target, $0.path) }) { return tr("Папку нельзя перенести в неё же.") }
                 return nil
             }) { target in
                 let chosen = items
@@ -468,7 +468,7 @@ struct ItemRow: View {
                 Menu { actions } label: {
                     Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(.rect)
                 }
-                .accessibilityLabel("Действия")
+                .accessibilityLabel(tr("Действия"))
                 .padding(.trailing, -12)
             }
         }
@@ -476,26 +476,26 @@ struct ItemRow: View {
         .alignmentGuide(.listRowSeparatorLeading) { _ in 57 }
         .contextMenu { actions }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if item.canDelete { Button("Удалить", systemImage: "trash") { deleting = true }.tint(.red) }
-            if item.canShare { Button("Ссылка", systemImage: "link") { session.shareLink(for: item) }.tint(settings.accent.bottom) }
+            if item.canDelete { Button(tr("Удалить"), systemImage: "trash") { deleting = true }.tint(.red) }
+            if item.canShare { Button(tr("Ссылка"), systemImage: "link") { session.shareLink(for: item) }.tint(settings.accent.bottom) }
         }
         .swipeActions(edge: .leading) {
-            Button(item.isFavorite ? "Убрать" : "В избранное", systemImage: item.isFavorite ? "star.slash" : "star") { toggleFavorite() }
+            Button(item.isFavorite ? tr("Убрать") : tr("В избранное"), systemImage: item.isFavorite ? "star.slash" : "star") { toggleFavorite() }
                 .tint(Color(hex: 0xf2a900))
         }
-        .alert("Новое имя", isPresented: $renaming) {
-            TextField("Имя", text: $newName)
-            Button("Переименовать") { rename() }
-            Button("Отменить", role: .cancel) {}
+        .alert(tr("Новое имя"), isPresented: $renaming) {
+            TextField(tr("Имя"), text: $newName)
+            Button(tr("Переименовать")) { rename() }
+            Button(tr("Отменить"), role: .cancel) {}
         }
-        .confirmationDialog("Удалить «\(item.name)»?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Удалить", role: .destructive) { session.perform { [item] in try await $0.delete(item.path) } }
-            Button("Отменить", role: .cancel) {}
-        } message: { Text("Удалится и на сервере. Вернуть можно из корзины на вкладке «Аккаунт».") }
+        .confirmationDialog(tr("Удалить «\(item.name)»?"), isPresented: $deleting, titleVisibility: .visible) {
+            Button(tr("Удалить"), role: .destructive) { session.perform { [item] in try await $0.delete(item.path) } }
+            Button(tr("Отменить"), role: .cancel) {}
+        } message: { Text(tr("Удалится и на сервере. Вернуть можно из корзины на вкладке «Аккаунт».")) }
         .sheet(isPresented: $moving) {
-            FolderPicker(title: "Куда перенести", action: "Перенести сюда", obstacle: { target in
-                if target == RemotePath.parent(item.path) { return "Файл уже в этой папке." }
-                if target == item.path || RemotePath.isInside(target, item.path) { return "Папку нельзя перенести в неё же." }
+            FolderPicker(title: tr("Куда перенести"), action: tr("Перенести сюда"), obstacle: { target in
+                if target == RemotePath.parent(item.path) { return tr("Файл уже в этой папке.") }
+                if target == item.path || RemotePath.isInside(target, item.path) { return tr("Папку нельзя перенести в неё же.") }
                 return nil
             }) { target in
                 session.move(item, to: RemotePath.join(target, item.name))
@@ -505,33 +505,33 @@ struct ItemRow: View {
 
     @ViewBuilder private var actions: some View {
         if let editor = session.documents.editor(for: item) {
-            Button("Править в \(editor.name)", systemImage: "square.and.pencil") { session.documents.open(item) }
-            if session.documents.opensInEditor(item) { Button("Быстрый просмотр", systemImage: "eye") { session.opener.open(item) } }
+            Button(tr("Править в \(editor.name)"), systemImage: "square.and.pencil") { session.documents.open(item) }
+            if session.documents.opensInEditor(item) { Button(tr("Быстрый просмотр"), systemImage: "eye") { session.opener.open(item) } }
         }
-        if item.canShare { Button("Ссылка на сервер", systemImage: "link") { session.shareLink(for: item) } }
-        if !item.isFolder { Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send([item]) } }
-        Button("Доступ и комментарии", systemImage: "person.2") { session.details = .init(item: item, page: .access) }
+        if item.canShare { Button(tr("Ссылка на сервер"), systemImage: "link") { session.shareLink(for: item) } }
+        if !item.isFolder { Button(tr("Отправить файл"), systemImage: "square.and.arrow.up") { session.opener.send([item]) } }
+        Button(tr("Доступ и комментарии"), systemImage: "person.2") { session.details = .init(item: item, page: .access) }
         if !item.isFolder {
-            Button("Прежние версии", systemImage: "clock.arrow.circlepath") { session.details = .init(item: item, page: .versions) }
-            Button(session.offline.contains(item) ? "Не хранить на iPhone" : "Хранить на iPhone", systemImage: "arrow.down.circle") { session.offline.toggle(item) }
+            Button(tr("Прежние версии"), systemImage: "clock.arrow.circlepath") { session.details = .init(item: item, page: .versions) }
+            Button(session.offline.contains(item) ? tr("Не хранить на iPhone") : tr("Хранить на iPhone"), systemImage: "arrow.down.circle") { session.offline.toggle(item) }
         }
-        Button(item.isFavorite ? "Убрать из избранного" : "В избранное", systemImage: item.isFavorite ? "star.slash" : "star") { toggleFavorite() }
-        if item.canRename { Button("Переименовать", systemImage: "pencil") { newName = item.name; renaming = true } }
-        if item.canMove { Button("Перенести", systemImage: "folder") { moving = true } }
-        Button("Сжать в ZIP", systemImage: "doc.zipper") { session.compress([item]) }
+        Button(item.isFavorite ? tr("Убрать из избранного") : tr("В избранное"), systemImage: item.isFavorite ? "star.slash" : "star") { toggleFavorite() }
+        if item.canRename { Button(tr("Переименовать"), systemImage: "pencil") { newName = item.name; renaming = true } }
+        if item.canMove { Button(tr("Перенести"), systemImage: "folder") { moving = true } }
+        Button(tr("Сжать в ZIP"), systemImage: "doc.zipper") { session.compress([item]) }
         if item.isFolder {
-            Button("Синхронизировать с iPhone", systemImage: "arrow.triangle.2.circlepath") { session.sync.add(remote: item.path) }
+            Button(tr("Синхронизировать с iPhone"), systemImage: "arrow.triangle.2.circlepath") { session.sync.add(remote: item.path) }
                 .disabled(session.sync.obstacle(for: item.path) != nil)
             if !session.hidden.covers(item.path) {
-                Button("Скрыть", systemImage: "eye.slash") { hide() }
+                Button(tr("Скрыть"), systemImage: "eye.slash") { hide() }
             }
         }
-        if item.canDelete { Button("Удалить", systemImage: "trash", role: .destructive) { deleting = true } }
+        if item.canDelete { Button(tr("Удалить"), systemImage: "trash", role: .destructive) { deleting = true } }
     }
 
     private func hide() {
         if session.sync.pairs.contains(where: { $0.remote == item.path || RemotePath.isInside($0.remote, item.path) || RemotePath.isInside(item.path, $0.remote) }) {
-            app.message = "Эта папка синхронизируется и видна в «Файлах» iPhone. Сначала уберите её на вкладке «Папки»."
+            app.message = tr("Эта папка синхронизируется и видна в «Файлах» iPhone. Сначала уберите её на вкладке «Папки».")
         } else { session.hidden.hide(item) }
     }
 
@@ -561,25 +561,25 @@ struct SearchView: View {
     var body: some View {
         List {
             if query.isEmpty, !results.isEmpty {
-                Text("Избранное").font(.title3.bold()).listRowSeparator(.hidden)
+                Text(tr("Избранное")).font(.title3.bold()).listRowSeparator(.hidden)
             }
             ForEach(results) { ItemRow(item: $0, push: push, showsPlace: true) }
             if !onPictures.isEmpty {
-                Section("Текст на снимках") { ForEach(onPictures) { ItemRow(item: $0, push: push, showsPlace: true) } }
+                Section(tr("Текст на снимках")) { ForEach(onPictures) { ItemRow(item: $0, push: push, showsPlace: true) } }
             }
         }
         .listStyle(.plain)
         .overlay {
             if results.isEmpty, onPictures.isEmpty {
                 if busy { ProgressView() }
-                else if let problem { ContentUnavailableView("Не получилось", systemImage: "wifi.exclamationmark", description: Text(problem)) }
-                else if query.isEmpty { ContentUnavailableView("Введите имя файла", systemImage: "magnifyingglass", description: Text("Здесь же будет избранное.")) }
+                else if let problem { ContentUnavailableView(tr("Не получилось"), systemImage: "wifi.exclamationmark", description: Text(problem)) }
+                else if query.isEmpty { ContentUnavailableView(tr("Введите имя файла"), systemImage: "magnifyingglass", description: Text(tr("Здесь же будет избранное."))) }
                 else { ContentUnavailableView.search(text: query) }
             }
         }
-        .navigationTitle("Поиск")
+        .navigationTitle(tr("Поиск"))
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $text, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always), prompt: "Имя файла или папки")
+        .searchable(text: $text, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Имя файла или папки"))
         .task(id: Request(text: query, revision: session.revision)) {
             busy = true
             onPictures = session.hidden.visible(session.photoText.search(query))
@@ -631,7 +631,7 @@ struct FolderPicker: View {
         PickerLevel(path: folder)
             .navigationTitle(folder.isEmpty ? title : RemotePath.name(folder))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { if folder.isEmpty { Button("Отменить") { dismiss() } } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { if folder.isEmpty { Button(tr("Отменить")) { dismiss() } } } }
     }
 }
 
@@ -658,7 +658,7 @@ private struct PickerLevel: View {
         .overlay {
             if folders.isEmpty {
                 if !model.loaded { ProgressView() }
-                else { ContentUnavailableView(model.problem ?? "Внутри нет папок", systemImage: "folder") }
+                else { ContentUnavailableView(model.problem ?? tr("Внутри нет папок"), systemImage: "folder") }
             }
         }
         .task { await model.load(session.client) }

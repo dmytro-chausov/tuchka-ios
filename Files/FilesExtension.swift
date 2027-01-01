@@ -88,7 +88,7 @@ final class FilesExtension: NSObject, NSFileProviderReplicatedExtension, @unchec
                 } catch CloudError.changedOnServer {
                     // Файл успели изменить на сервере: оставляем обе версии.
                     let ext = (now.name as NSString).pathExtension, stem = (now.name as NSString).deletingPathExtension
-                    try await cloud.client.uploadKeepingBoth(newContents, name: stem + " (с iPhone)" + (ext.isEmpty ? "" : "." + ext), to: RemotePath.parent(now.path), modified: modified)
+                    try await cloud.client.uploadKeepingBoth(newContents, name: stem + tr(" (с iPhone)") + (ext.isEmpty ? "" : "." + ext), to: RemotePath.parent(now.path), modified: modified)
                 }
                 now = try await cloud.client.item(at: now.path)
             }
@@ -211,7 +211,7 @@ final class FolderReader: NSObject, NSFileProviderEnumerator, @unchecked Sendabl
 
     /// Метка папки на сервере меняется при любой правке внутри неё.
     func currentSyncAnchor(completionHandler: @escaping (NSFileProviderSyncAnchor?) -> Void) {
-        guard container != .workingSet else { return completionHandler(NSFileProviderSyncAnchor(Data("все".utf8))) }
+        guard container != .workingSet else { return completionHandler(NSFileProviderSyncAnchor(Data("all".utf8))) }
         Task {
             let etag = try? await cloud.entry(container).item.etag
             completionHandler(etag.map { NSFileProviderSyncAnchor(Data($0.utf8)) })

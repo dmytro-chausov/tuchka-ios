@@ -1,0 +1,5 @@
+"Отсканируй документ в ${applicationName}" = "Відскануй документ у ${applicationName}";
+"Отсканируй документ в папку ${folder} в ${applicationName}" = "Відскануй документ у папку ${folder} у ${applicationName}";
+"Отправь фото в ${applicationName}" = "Надішли фото в ${applicationName}";
+"Загрузи новые фото в ${applicationName}" = "Завантаж нові фото в ${applicationName}";
+"Загрузи файл в ${applicationName}" = "Завантаж файл у ${applicationName}";

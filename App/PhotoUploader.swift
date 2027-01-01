@@ -79,7 +79,7 @@ final class PhotoUploader: NSObject {
                     let request = client.backgroundUploadRequest(to: "\(folder)/\(file.name)", modified: asset.creationDate)
                     BackgroundUploads.shared.send(request, file: file.url, asset: asset.localIdentifier, wifiOnly: AppSettings.shared.wifiOnly)
                 }
-            } catch { return Journal.shared.write("Фото в фоне", error) }
+            } catch { return Journal.shared.write(tr("Фото в фоне"), error) }
         }
     }
 
@@ -94,7 +94,12 @@ final class PhotoUploader: NSObject {
     }
 
     var options: PhotoOptions {
-        get { state.options ?? PhotoOptions() }
+        get {
+            var options = state.options ?? PhotoOptions()
+            // Папку по умолчанию называем на языке приложения, но только до первого включения: потом она уже есть на сервере.
+            if options.folder == nil, !state.enabled, state.uploaded.isEmpty { options.folder = tr("Фото с iPhone") }
+            return options
+        }
         set {
             state.options = newValue
             if !newValue.deletesUploaded { state.toDelete = nil }
@@ -121,11 +126,12 @@ final class PhotoUploader: NSObject {
     func enable(everything: Bool) async {
         authorization = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         guard authorization == .authorized || authorization == .limited else {
-            problem = "Нет доступа к фото. Его можно дать в настройках iPhone."
+            problem = tr("Нет доступа к фото. Его можно дать в настройках iPhone.")
             return
         }
         problem = nil
         state.skipped = everything ? [] : Set(allAssets().map(\.localIdentifier)).subtracting(state.uploaded)
+        state.options = options
         state.enabled = true
         save()
         start()
@@ -151,7 +157,7 @@ final class PhotoUploader: NSObject {
         guard task == nil else { again = true; return }
         authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard authorization == .authorized || authorization == .limited else {
-            problem = "Нет доступа к фото. Его можно дать в настройках iPhone."
+            problem = tr("Нет доступа к фото. Его можно дать в настройках iPhone.")
             return
         }
         if !observing {
@@ -199,7 +205,7 @@ final class PhotoUploader: NSObject {
         func add(_ found: PHFetchResult<PHAssetCollection>) {
             found.enumerateObjects { album, _, _ in
                 let count = PHAsset.fetchAssets(in: album, options: nil).count
-                if count > 0 { result.append(Album(id: album.localIdentifier, title: album.localizedTitle ?? "Альбом", count: count)) }
+                if count > 0 { result.append(Album(id: album.localIdentifier, title: album.localizedTitle ?? tr("Альбом"), count: count)) }
             }
         }
         for type in [PHAssetCollectionSubtype.smartAlbumFavorites, .smartAlbumScreenshots, .smartAlbumSelfPortraits, .smartAlbumLivePhotos, .smartAlbumVideos] {
@@ -231,7 +237,7 @@ final class PhotoUploader: NSObject {
             return save()
         }
         guard manually ? true : await NetworkState.shared.allowsAutomaticTransfer(wifiOnly: AppSettings.shared.wifiOnly) else {
-            problem = AppSettings.shared.wifiOnly ? "Жду Wi‑Fi" : "Жду интернет"
+            problem = AppSettings.shared.wifiOnly ? tr("Жду Wi‑Fi") : tr("Жду интернет")
             return
         }
 
@@ -244,7 +250,7 @@ final class PhotoUploader: NSObject {
                 markUploaded(asset.localIdentifier)
             } catch {
                 if error.isCancellation { break }
-                Journal.shared.write("Автозагрузка", error)
+                Journal.shared.write(tr("Автозагрузка"), error)
                 failures += 1
                 problem = error.russian
                 // Эти ошибки повторятся на каждом снимке, дальше идти незачем.
@@ -292,7 +298,7 @@ final class PhotoUploader: NSObject {
             case .pairedVideo where !options.livePhotos: return nil
             case .photo, .video, .alternatePhoto, .pairedVideo: name = "\(base).\(ext)"
             // Снимок правили на телефоне: рядом с оригиналом кладём и готовый вид.
-            case .fullSizePhoto, .fullSizeVideo: name = "\(base) (изменено).\(ext)"
+            case .fullSizePhoto, .fullSizeVideo: name = tr("\(base) (изменено).\(ext)")
             default: return nil
             }
             return (resource, RemotePath.isSafeName(name) ? name : "\(asset.localIdentifier.sha256.prefix(12)).\(ext)")

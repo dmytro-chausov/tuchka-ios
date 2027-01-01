@@ -2,7 +2,7 @@ name: Tuchka
 options:
   bundleIdPrefix: app.nextcloudsync
   deploymentTarget: { iOS: "17.0" }
-  developmentLanguage: ru
+  developmentLanguage: en
 packages:
   CloudCore: { path: Packages/CloudCore }
   MPVKit: { url: "https://github.com/mpvkit/MPVKit.git", exactVersion: 1.1.1 }
@@ -26,8 +26,8 @@ targets:
         CFBundleDisplayName: Nextcloud
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDevelopmentRegion: ru
-        CFBundleLocalizations: [ru]
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ru, uk]
         UILaunchScreen: { UIColorName: Launch }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -38,20 +38,20 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
-        NSPhotoLibraryUsageDescription: "Приложение отправляет ваши новые фото и видео на ваш сервер."
-        NSPhotoLibraryAddUsageDescription: "Снимки, сделанные в приложении, сохраняются и в «Фото»."
-        NSCameraUsageDescription: "Камера нужна, чтобы снять фото, видео или отсканировать документ на ваш сервер."
-        NSMicrophoneUsageDescription: "Микрофон нужен для диктофона и видео со звуком."
-        NSContactsUsageDescription: "Если вы включите копию контактов, приложение сохранит их на вашем сервере."
-        NSFaceIDUsageDescription: "Face ID закрывает ваши файлы от чужих глаз."
-        NSLocalNetworkUsageDescription: "Приложение подключается к вашему серверу, он может стоять в домашней сети."
+        NSPhotoLibraryUsageDescription: "The app sends your new photos and videos to your server."
+        NSPhotoLibraryAddUsageDescription: "Photos you take in the app are also saved to Photos."
+        NSCameraUsageDescription: "The camera is used to take photos and videos or scan documents to your server."
+        NSMicrophoneUsageDescription: "The microphone is used for the voice recorder and for videos with sound."
+        NSContactsUsageDescription: "If you turn on contacts backup, the app saves your contacts to your server."
+        NSFaceIDUsageDescription: "Face ID keeps your files private."
+        NSLocalNetworkUsageDescription: "The app connects to your server, which may be on your home network."
         # Домашний сервер может работать без https; приложение предупреждает об этом при входе
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios
         PRODUCT_NAME: Tuchka
-        MARKETING_VERSION: "0.5.1"
+        MARKETING_VERSION: "0.6.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -70,7 +70,7 @@ targets:
         CFBundleDisplayName: Nextcloud
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDevelopmentRegion: ru
+        CFBundleDevelopmentRegion: en
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -84,7 +84,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios.share
-        MARKETING_VERSION: "0.5.1"
+        MARKETING_VERSION: "0.6.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -101,7 +101,7 @@ targets:
         CFBundleDisplayName: Nextcloud
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDevelopmentRegion: ru
+        CFBundleDevelopmentRegion: en
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -109,7 +109,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios.widgets
-        MARKETING_VERSION: "0.5.1"
+        MARKETING_VERSION: "0.6.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -126,7 +126,7 @@ targets:
         CFBundleDisplayName: Nextcloud
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDevelopmentRegion: ru
+        CFBundleDevelopmentRegion: en
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         NSExtension:
           NSExtensionPointIdentifier: com.apple.fileprovider-nonui
@@ -137,7 +137,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nextcloudsync.ios.files
-        MARKETING_VERSION: "0.5.1"
+        MARKETING_VERSION: "0.6.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"

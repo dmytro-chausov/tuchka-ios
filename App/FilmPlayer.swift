@@ -41,7 +41,7 @@ final class MPVEngine: PlayerEngine {
         core = Core(layer: layer, reader: reader, file: film.file, from: Watched.shared.position(of: film.item, client.account.id)) { [weak self] event in
             Task { @MainActor in self?.apply(event) }
         }
-        if core == nil { problem = "Проигрыватель не запустился." }
+        if core == nil { problem = tr("Проигрыватель не запустился.") }
         account = client.account.id
         search = Task { await findSubtitles(film.item, client) }
     }
@@ -93,7 +93,7 @@ final class MPVEngine: PlayerEngine {
         case .finished: finished = true
         case .failed(let code):
             Journal.shared.write("MPV: \(code)")
-            problem = "Не удалось открыть это видео."
+            problem = tr("Не удалось открыть это видео.")
         }
     }
 
@@ -282,9 +282,9 @@ private final class Core: @unchecked Sendable {
         for index in 0..<count {
             let kind = string("track-list/\(index)/type") ?? ""
             guard kind == "audio" || kind == "sub", let id = string("track-list/\(index)/id").flatMap({ Int($0) }) else { continue }
-            let language = string("track-list/\(index)/lang").map { Locale(identifier: "ru").localizedString(forLanguageCode: $0) ?? $0 }
+            let language = string("track-list/\(index)/lang").map { Words.locale.localizedString(forLanguageCode: $0) ?? $0 }
             let title = [language, string("track-list/\(index)/title")].compactMap { $0 }.joined(separator: ", ")
-            tracks.append(.init(id: id, kind: kind, title: title.isEmpty ? "Дорожка \(id)" : title.capitalizedFirst))
+            tracks.append(.init(id: id, kind: kind, title: title.isEmpty ? tr("Дорожка \(id)") : title.capitalizedFirst))
         }
         report(.tracks(tracks, audio: string("aid").flatMap { Int($0) } ?? 0, subtitles: string("sid").flatMap { Int($0) } ?? 0))
     }

@@ -99,7 +99,7 @@ final class HiddenFolders {
         let context = LAContext()
         context.localizedFallbackTitle = ""
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return }
-        if (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Открыть скрытые папки")) == true { isOpen = true }
+        if (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: tr("Открыть скрытые папки"))) == true { isOpen = true }
     }
 
     func lock() { if isOpen { isOpen = false } }
@@ -127,7 +127,7 @@ struct PINPad: View {
             .modifier(Shake(animatableData: CGFloat(shakes)))
             .padding(.vertical, 26)
             .accessibilityElement()
-            .accessibilityLabel("Введено цифр: \(pin.count) из 4")
+            .accessibilityLabel(tr("Введено цифр: \(pin.count) из 4"))
             Text(note ?? " ").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(minHeight: 36, alignment: .top)
             Grid(horizontalSpacing: 24, verticalSpacing: 14) {
                 ForEach([[1, 2, 3], [4, 5, 6], [7, 8, 9]], id: \.self) { row in GridRow { ForEach(row, id: \.self) { key(String($0)) } } }
@@ -135,7 +135,7 @@ struct PINPad: View {
                     Color.clear.frame(width: 76, height: 76)
                     key("0")
                     Button { if !pin.isEmpty { pin.removeLast() } } label: { Image(systemName: "delete.left").font(.title2).frame(width: 76, height: 76).contentShape(.circle) }
-                        .buttonStyle(.plain).accessibilityLabel("Стереть")
+                        .buttonStyle(.plain).accessibilityLabel(tr("Стереть"))
                 }
             }
             .disabled(disabled)
@@ -179,8 +179,8 @@ struct PINSetup: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                PINPad(title: first == nil ? "Придумайте пин-код" : "Повторите пин-код",
-                       note: mismatch ? "Коды не совпали, начните сначала." : "Скрытые папки открываются на вкладке «Аккаунт» по этому коду.") { pin in
+                PINPad(title: first == nil ? tr("Придумайте пин-код") : tr("Повторите пин-код"),
+                       note: mismatch ? tr("Коды не совпали, начните сначала.") : tr("Скрытые папки открываются на вкладке «Аккаунт» по этому коду.")) { pin in
                     guard let expected = first else {
                         first = pin
                         mismatch = false
@@ -197,7 +197,7 @@ struct PINSetup: View {
                 .id(first)
                 .frame(maxWidth: .infinity)
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отменить") { hidden.pending = nil; dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Отменить")) { hidden.pending = nil; dismiss() } } }
         }
     }
 }
@@ -214,11 +214,11 @@ struct HiddenFoldersView: View {
         Group {
             if !hidden.hasPIN {
                 ContentUnavailableView {
-                    Label("Скрытые папки", systemImage: "eye.slash")
+                    Label(tr("Скрытые папки"), systemImage: "eye.slash")
                 } description: {
-                    Text("Придумайте пин-код. Потом зажмите папку на вкладке «Файлы» и выберите «Скрыть».")
+                    Text(tr("Придумайте пин-код. Потом зажмите папку на вкладке «Файлы» и выберите «Скрыть»."))
                 } actions: {
-                    Button("Придумать пин-код") { changing = true }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                    Button(tr("Придумать пин-код")) { changing = true }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
                 }
             } else if hidden.isOpen {
                 List {
@@ -237,43 +237,43 @@ struct HiddenFoldersView: View {
                             .frame(minHeight: 46).contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .swipeActions { Button("Показать", systemImage: "eye") { hidden.reveal(folder) }.tint(settings.accent.bottom) }
-                        .contextMenu { Button("Больше не скрывать", systemImage: "eye") { hidden.reveal(folder) } }
+                        .swipeActions { Button(tr("Показать"), systemImage: "eye") { hidden.reveal(folder) }.tint(settings.accent.bottom) }
+                        .contextMenu { Button(tr("Больше не скрывать"), systemImage: "eye") { hidden.reveal(folder) } }
                     }
                     Section {
-                        Toggle("Открывать по Face ID", isOn: $hidden.usesFaceID)
-                        Button("Сменить пин-код") { changing = true }
+                        Toggle(tr("Открывать по Face ID"), isOn: $hidden.usesFaceID)
+                        Button(tr("Сменить пин-код")) { changing = true }
                     } footer: {
-                        Text("Чтобы скрыть папку, зажмите её на вкладке «Файлы». Чтобы вернуть, смахните её здесь влево. Папки скрыты только в этом приложении, на веб-странице сервера их видно.")
+                        Text(tr("Чтобы скрыть папку, зажмите её на вкладке «Файлы». Чтобы вернуть, смахните её здесь влево. Папки скрыты только в этом приложении, на веб-странице сервера их видно."))
                     }
                 }
                 .overlay(alignment: .top) {
-                    if hidden.folders.isEmpty { Text("Скрытых папок пока нет").foregroundStyle(.secondary).padding(.top, 220) }
+                    if hidden.folders.isEmpty { Text(tr("Скрытых папок пока нет")).foregroundStyle(.secondary).padding(.top, 220) }
                 }
             } else {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     ScrollView {
-                        PINPad(title: "Введите пин-код", note: note, disabled: hidden.blockedUntil != nil) { pin in
+                        PINPad(title: tr("Введите пин-код"), note: note, disabled: hidden.blockedUntil != nil) { pin in
                             let ok = hidden.unlock(pin: pin)
                             wrong = !ok
                             return ok
                         }
                         .frame(maxWidth: .infinity)
                         if hidden.usesFaceID, LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
-                            Button("Открыть по Face ID", systemImage: "faceid") { Task { await hidden.unlockWithFaceID() } }
+                            Button(tr("Открыть по Face ID"), systemImage: "faceid") { Task { await hidden.unlockWithFaceID() } }
                         }
                     }
                 }
                 .task { await hidden.unlockWithFaceID() }
             }
         }
-        .navigationTitle("Скрытые папки")
+        .navigationTitle(tr("Скрытые папки"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $changing) { PINSetup() }
     }
 
     private var note: String? {
-        if let date = hidden.blockedUntil { return "Слишком много ошибок. Попробуйте через \(plural(Int(date.timeIntervalSinceNow.rounded(.up)), "секунду", "секунды", "секунд"))." }
-        return wrong ? "Неверный код. Если забыли его, выйдите из аккаунта и войдите снова." : nil
+        if let date = hidden.blockedUntil { return tr("Слишком много ошибок. Попробуйте через \(plural(Int(date.timeIntervalSinceNow.rounded(.up)), tr("секунду"), tr("секунды"), tr("секунд"))).") }
+        return wrong ? tr("Неверный код. Если забыли его, выйдите из аккаунта и войдите снова.") : nil
     }
 }

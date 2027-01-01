@@ -19,15 +19,15 @@ enum Accent: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .emerald: "Смарагд"
-        case .turquoise: "Бирюза"
-        case .blue: "Голубой"
-        case .indigo: "Индиго"
-        case .violet: "Фиолетовый"
-        case .raspberry: "Малина"
-        case .coral: "Коралл"
-        case .amber: "Янтарь"
-        case .graphite: "Графит"
+        case .emerald: tr("Смарагд")
+        case .turquoise: tr("Бирюза")
+        case .blue: tr("Голубой")
+        case .indigo: tr("Индиго")
+        case .violet: tr("Фиолетовый")
+        case .raspberry: tr("Малина")
+        case .coral: tr("Коралл")
+        case .amber: tr("Янтарь")
+        case .graphite: tr("Графит")
         }
     }
 
@@ -159,18 +159,18 @@ struct StorageBar: View {
         let photos = min(breakdown.photos, storage.used)
         let videos = min(breakdown.videos, storage.used - photos)
         return [
-            Part(id: "Фото", size: photos, color: accent.ring),
-            Part(id: "Видео", size: videos, color: accent.second),
-            Part(id: "Остальное", size: storage.used - photos - videos, color: accent.extra),
+            Part(id: tr("Фото"), size: photos, color: accent.ring),
+            Part(id: tr("Видео"), size: videos, color: accent.second),
+            Part(id: tr("Остальное"), size: storage.used - photos - videos, color: accent.extra),
         ]
     }
 
     var body: some View {
         VStack(spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                number("Занято", storage.used.bytes, .leading, .primary)
+                number(tr("Занято"), storage.used.bytes, .leading, .primary)
                 Spacer()
-                number("Выделено", storage.total?.bytes ?? "Безлимитно", .trailing, accent.tint)
+                number(tr("Выделено"), storage.total?.bytes ?? tr("Безлимитно"), .trailing, accent.tint)
             }
             GeometryReader { space in
                 let total = Double(max(storage.total ?? storage.used, 1))

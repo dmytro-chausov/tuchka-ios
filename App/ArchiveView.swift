@@ -33,12 +33,12 @@ struct ArchiveView: View {
         .interactiveDismissDisabled(task != nil)
         .quickLookPreview($opened)
         .sheet(isPresented: $choosing) {
-            FolderPicker(title: "Куда распаковать", action: "Распаковать сюда", obstacle: { _ in nil }) { start(.unpack($0)) }
+            FolderPicker(title: tr("Куда распаковать"), action: tr("Распаковать сюда"), obstacle: { _ in nil }) { start(.unpack($0)) }
         }
-        .alert("Архив с паролем", isPresented: $asking) {
-            SecureField("Пароль", text: $password)
-            Button("Открыть") { accepted = password; if let waiting { start(waiting) } }
-            Button("Отменить", role: .cancel) { waiting = nil }
+        .alert(tr("Архив с паролем"), isPresented: $asking) {
+            SecureField(tr("Пароль"), text: $password)
+            Button(tr("Открыть")) { accepted = password; if let waiting { start(waiting) } }
+            Button(tr("Отменить"), role: .cancel) { waiting = nil }
         }
         .onDisappear { task?.cancel() }
     }
@@ -68,18 +68,18 @@ struct ArchiveView: View {
                 }
                 .buttonStyle(.plain).disabled(task != nil)
             } else {
-                NavigationLink(value: row.id) { line("folder.fill", RemotePath.name(row.id), plural(row.count, "файл", "файла", "файлов"), locked: false) }
+                NavigationLink(value: row.id) { line("folder.fill", RemotePath.name(row.id), plural(row.count, tr("файл"), tr("файла"), tr("файлов")), locked: false) }
             }
         }
         .listStyle(.plain)
         .overlay {
-            if let problem, entries == nil { ContentUnavailableView("Архив не открылся", systemImage: "doc.zipper", description: Text(problem)) }
+            if let problem, entries == nil { ContentUnavailableView(tr("Архив не открылся"), systemImage: "doc.zipper", description: Text(problem)) }
             else if entries == nil { ProgressView() }
-            else if entries?.isEmpty == true { ContentUnavailableView("В архиве нет файлов", systemImage: "doc.zipper") }
+            else if entries?.isEmpty == true { ContentUnavailableView(tr("В архиве нет файлов"), systemImage: "doc.zipper") }
         }
         .navigationTitle(folder.isEmpty ? show.item.name : RemotePath.name(folder))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if folder.isEmpty { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() }.disabled(task != nil) } } }
+        .toolbar { if folder.isEmpty { ToolbarItem(placement: .cancellationAction) { Button(tr("Закрыть")) { dismiss() }.disabled(task != nil) } } }
     }
 
     private func line(_ symbol: String, _ name: String, _ detail: String, locked: Bool) -> some View {
@@ -90,7 +90,7 @@ struct ArchiveView: View {
                 if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 8)
-            if locked { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("С паролем") }
+            if locked { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.secondary).accessibilityLabel(tr("С паролем")) }
         }
         .frame(minHeight: 44).contentShape(.rect)
     }
@@ -101,14 +101,14 @@ struct ArchiveView: View {
             if task != nil {
                 ProgressView(value: progress)
                 HStack {
-                    Text("Не закрывайте приложение, пока идёт распаковка.").font(.footnote).foregroundStyle(.secondary)
+                    Text(tr("Не закрывайте приложение, пока идёт распаковка.")).font(.footnote).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Остановить") { task?.cancel() }.font(.subheadline.weight(.semibold))
+                    Button(tr("Остановить")) { task?.cancel() }.font(.subheadline.weight(.semibold))
                 }
             } else {
-                Button { start(.unpack(home)) } label: { Text("Распаковать рядом").font(.headline).frame(maxWidth: .infinity, minHeight: 30) }
+                Button { start(.unpack(home)) } label: { Text(tr("Распаковать рядом")).font(.headline).frame(maxWidth: .infinity, minHeight: 30) }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-                Button("В другую папку…") { choosing = true }.font(.subheadline.weight(.semibold))
+                Button(tr("В другую папку…")) { choosing = true }.font(.subheadline.weight(.semibold))
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 12).background(.bar)

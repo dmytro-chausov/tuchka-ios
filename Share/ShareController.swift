@@ -73,7 +73,7 @@ final class ShareModel {
                     guard let url else { throw error ?? CocoaError(.fileReadUnknown) }
                     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                    let name = RemotePath.isSafeName(url.lastPathComponent) ? url.lastPathComponent : "Файл." + (type.preferredFilenameExtension ?? "bin")
+                    let name = RemotePath.isSafeName(url.lastPathComponent) ? url.lastPathComponent : tr("Файл.") + (type.preferredFilenameExtension ?? "bin")
                     let place = folder.appending(path: name)
                     try FileManager.default.copyItem(at: url, to: place)
                     answer.resume(returning: place)
@@ -95,10 +95,10 @@ private struct SharePage: View {
                     FolderLevel(folder: "", login: login, client: client)
                         .navigationDestination(for: String.self) { FolderLevel(folder: $0, login: login, client: client) }
                 } else {
-                    ContentUnavailableView("Сначала войдите", systemImage: "person.crop.circle", description: Text("Откройте приложение Nextcloud и войдите на свой сервер."))
+                    ContentUnavailableView(tr("Сначала войдите"), systemImage: "person.crop.circle", description: Text(tr("Откройте приложение Nextcloud и войдите на свой сервер.")))
                 }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отменить") { model.cancel(); close(false) } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Отменить")) { model.cancel(); close(false) } } }
         }
         .safeAreaInset(edge: .bottom) {
             if model.client != nil {
@@ -106,10 +106,10 @@ private struct SharePage: View {
                     if let problem = model.problem { Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
                     if model.sending {
                         ProgressView(value: (Double(model.done) + model.progress) / Double(max(model.count, 1)))
-                        Text("Отправлено \(model.done) из \(model.count)").font(.footnote).foregroundStyle(.secondary)
+                        Text(tr("Отправлено \(model.done) из \(model.count)")).font(.footnote).foregroundStyle(.secondary)
                     } else {
                         Button { model.send(to: path.last ?? "") { close(true) } } label: {
-                            Text(path.last.map { "Сохранить в «\(RemotePath.name($0))»" } ?? "Сохранить в «Файлы»").font(.headline).lineLimit(1).frame(maxWidth: .infinity, minHeight: 30)
+                            Text(path.last.map { tr("Сохранить в «\(RemotePath.name($0))»") } ?? tr("Сохранить в «Файлы»")).font(.headline).lineLimit(1).frame(maxWidth: .infinity, minHeight: 30)
                         }
                         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
                     }
@@ -133,11 +133,11 @@ private struct FolderLevel: View {
         List(folders ?? []) { item in NavigationLink(value: item.path) { Label(item.name, systemImage: "folder.fill").lineLimit(1) } }
             .listStyle(.plain)
             .overlay {
-                if let problem { ContentUnavailableView("Не получилось", systemImage: "wifi.exclamationmark", description: Text(problem)) }
+                if let problem { ContentUnavailableView(tr("Не получилось"), systemImage: "wifi.exclamationmark", description: Text(problem)) }
                 else if folders == nil { ProgressView() }
-                else if folders?.isEmpty == true { ContentUnavailableView("Внутри нет папок", systemImage: "folder") }
+                else if folders?.isEmpty == true { ContentUnavailableView(tr("Внутри нет папок"), systemImage: "folder") }
             }
-            .navigationTitle(folder.isEmpty ? "Куда сохранить" : RemotePath.name(folder))
+            .navigationTitle(folder.isEmpty ? tr("Куда сохранить") : RemotePath.name(folder))
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 do {

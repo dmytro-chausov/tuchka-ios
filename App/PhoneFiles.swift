@@ -4,7 +4,7 @@ import SwiftUI
 /// Nextcloud внутри приложения «Файлы» на iPhone.
 @MainActor
 enum PhoneFiles {
-    private static let domain = NSFileProviderDomain(identifier: NSFileProviderDomainIdentifier("cloud"), displayName: "Мои файлы")
+    private static let domain = NSFileProviderDomain(identifier: NSFileProviderDomainIdentifier("cloud"), displayName: tr("Мои файлы"))
     private static let key = "phoneFiles"
 
     /// Без общей группы Apple эту часть в сборку не кладём.
@@ -38,7 +38,7 @@ struct PhoneFilesToggle: View {
     @State private var busy = false
 
     var body: some View {
-        Toggle("Показывать в «Файлах» iPhone", isOn: Binding(get: { on }, set: change)).disabled(busy)
+        Toggle(tr("Показывать в «Файлах» iPhone"), isOn: Binding(get: { on }, set: change)).disabled(busy)
     }
 
     private func change(_ new: Bool) {
@@ -50,8 +50,8 @@ struct PhoneFilesToggle: View {
             app.session?.tellExtensions()
             do { try await PhoneFiles.turnOn() } catch {
                 on = false
-                Journal.shared.write("Файлы iPhone", error)
-                app.message = "iPhone не подключил сервер к «Файлам». Причина записана в журнал ошибок."
+                Journal.shared.write(tr("Файлы iPhone"), error)
+                app.message = tr("iPhone не подключил сервер к «Файлам». Причина записана в журнал ошибок.")
             }
         }
     }

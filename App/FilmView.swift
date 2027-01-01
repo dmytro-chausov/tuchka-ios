@@ -52,7 +52,7 @@ struct FilmView: View {
                 if let problem = engine.problem {
                     VStack(spacing: 16) {
                         Text(problem)
-                        Button("Скачать файл") { dismiss(); session.opener.send([film.item]) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        Button(tr("Скачать файл")) { dismiss(); session.opener.send([film.item]) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
                     }
                 } else if engine.buffering, !controls { ProgressView().controlSize(.large).allowsHitTesting(false) }
                 if controls || engine.problem != nil { panel(wide).transition(.opacity) }
@@ -185,7 +185,7 @@ struct FilmView: View {
             .frame(maxHeight: .infinity, alignment: .top).padding(.top, 20).allowsHitTesting(false)
         }
         if let jump {
-            Label("\(abs(jump)) секунд", systemImage: jump < 0 ? "backward.fill" : "forward.fill").font(.headline)
+            Label(tr("\(abs(jump)) секунд"), systemImage: jump < 0 ? "backward.fill" : "forward.fill").font(.headline)
                 .padding(.horizontal, 18).frame(height: 44).glass(.capsule)
                 .frame(maxWidth: .infinity, alignment: jump < 0 ? .leading : .trailing).padding(.horizontal, 60).allowsHitTesting(false)
         }
@@ -197,13 +197,13 @@ struct FilmView: View {
         ZStack {
             VStack {
                 HStack(spacing: 10) {
-                    circle("Закрыть", "xmark", 44, 17) { dismiss() }
+                    circle(tr("Закрыть"), "xmark", 44, 17) { dismiss() }
                     Text((film.item.name as NSString).deletingPathExtension).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                         .padding(.horizontal, 18).frame(height: 44).glass(.capsule)
                     Spacer(minLength: 0)
                     if let apple {
                         HStack(spacing: 4) {
-                            if apple.floats { icon("Окошко поверх программ", "pip.enter") { apple.float() } }
+                            if apple.floats { icon(tr("Окошко поверх программ"), "pip.enter") { apple.float() } }
                             AirPlayButton().frame(width: 40, height: 40).accessibilityLabel("AirPlay")
                         }
                         .padding(.horizontal, 6).frame(height: 44).glass(.capsule)
@@ -213,12 +213,12 @@ struct FilmView: View {
                 bar(wide)
             }
             HStack(spacing: 30) {
-                circle("Назад на 10 секунд", "gobackward.10", 58, 23) { leap(-10) }
+                circle(tr("Назад на 10 секунд"), "gobackward.10", 58, 23) { leap(-10) }
                 Group {
                     if engine.buffering, engine.problem == nil { ProgressView().controlSize(.large).frame(width: 78, height: 78).glass(.circle) }
-                    else { circle(engine.paused ? "Играть" : "Пауза", engine.paused ? "play.fill" : "pause.fill", 78, 32) { engine.toggle() } }
+                    else { circle(engine.paused ? tr("Играть") : tr("Пауза"), engine.paused ? "play.fill" : "pause.fill", 78, 32) { engine.toggle() } }
                 }
-                circle("Вперёд на 10 секунд", "goforward.10", 58, 23) { leap(10) }
+                circle(tr("Вперёд на 10 секунд"), "goforward.10", 58, 23) { leap(10) }
             }
             .opacity(engine.problem == nil ? 1 : 0)
         }
@@ -279,33 +279,33 @@ struct FilmView: View {
         }
         .frame(height: 34)
         .accessibilityElement()
-        .accessibilityLabel("Место в видео")
+        .accessibilityLabel(tr("Место в видео"))
         .accessibilityValue(Self.clock(engine.time))
         .accessibilityAdjustableAction { engine.skip($0 == .increment ? 10 : -10) }
     }
 
     private func tools(_ wide: Bool) -> some View {
         HStack(spacing: 4) {
-            menu("Субтитры и озвучка", "captions.bubble") {
+            menu(tr("Субтитры и озвучка"), "captions.bubble") {
                 let sounds = engine.tracks.filter { $0.kind == "audio" }, texts = engine.tracks.filter { $0.kind == "sub" }
                 if !texts.isEmpty {
-                    Section("Субтитры") {
-                        choice("Выключены", engine.subtitles == 0) { engine.hideSubtitles() }
+                    Section(tr("Субтитры")) {
+                        choice(tr("Выключены"), engine.subtitles == 0) { engine.hideSubtitles() }
                         ForEach(texts) { track in choice(track.title, engine.subtitles == track.id) { engine.choose(track) } }
                     }
                 }
-                if sounds.count > 1 { Section("Озвучка") { ForEach(sounds) { track in choice(track.title, engine.audio == track.id) { engine.choose(track) } } } }
-                if texts.isEmpty, sounds.count < 2 { Text("В этом видео нет выбора") }
-                if apple != nil { Button("Открыть в MPV", systemImage: "arrow.triangle.2.circlepath") { useMPV() } }
+                if sounds.count > 1 { Section(tr("Озвучка")) { ForEach(sounds) { track in choice(track.title, engine.audio == track.id) { engine.choose(track) } } } }
+                if texts.isEmpty, sounds.count < 2 { Text(tr("В этом видео нет выбора")) }
+                if apple != nil { Button(tr("Открыть в MPV"), systemImage: "arrow.triangle.2.circlepath") { useMPV() } }
             }
-            menu("Скорость", "gauge.with.dots.needle.67percent") {
+            menu(tr("Скорость"), "gauge.with.dots.needle.67percent") {
                 ForEach([0.5, 0.75, 1, 1.25, 1.5, 2], id: \.self) { value in choice("\(value.formatted())×", speed == value) { speed = value; engine.setSpeed(value) } }
             }
             if wide {
-                icon(fills ? "Показать целиком" : "На весь экран", fills ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") { fills.toggle() }
+                icon(fills ? tr("Показать целиком") : tr("На весь экран"), fills ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") { fills.toggle() }
             } else {
                 // Стоя растягивать нечего: кладём видео набок, даже если поворот на iPhone заблокирован.
-                icon("Повернуть", "arrow.up.left.and.arrow.down.right") {
+                icon(tr("Повернуть"), "arrow.up.left.and.arrow.down.right") {
                     turned = true
                     Self.turn(.landscapeRight)
                 }

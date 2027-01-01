@@ -25,7 +25,7 @@ final class PhoneCleaner {
         problem = nil
         deleted = nil
         let access = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        guard access == .authorized || access == .limited else { return problem = "Нет доступа к фото. Его можно дать в настройках iPhone." }
+        guard access == .authorized || access == .limited else { return problem = tr("Нет доступа к фото. Его можно дать в настройках iPhone.") }
         running = true
         progress = 0
         defer { running = false }
@@ -114,31 +114,31 @@ struct PhoneCleanerView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Оставить на iPhone", selection: $days) {
-                    Text("Ничего").tag(0)
-                    Text("Последние 30 дней").tag(30)
-                    Text("Последние 3 месяца").tag(90)
-                    Text("Последний год").tag(365)
+                Picker(tr("Оставить на iPhone"), selection: $days) {
+                    Text(tr("Ничего")).tag(0)
+                    Text(tr("Последние 30 дней")).tag(30)
+                    Text(tr("Последние 3 месяца")).tag(90)
+                    Text(tr("Последний год")).tag(365)
                 }
-                Toggle("Не трогать избранное", isOn: $keepsFavorites)
+                Toggle(tr("Не трогать избранное"), isOn: $keepsFavorites)
             } footer: {
-                Text("Приложение сравнит каждый снимок с файлом на сервере и предложит удалить только те, что там есть. Снимки в JPEG, переделанные при отправке, оно не узнает и оставит.")
+                Text(tr("Приложение сравнит каждый снимок с файлом на сервере и предложит удалить только те, что там есть. Снимки в JPEG, переделанные при отправке, оно не узнает и оставит."))
             }
             .disabled(cleaner.running)
             if cleaner.running {
                 Section {
-                    ProgressView(value: cleaner.progress) { Text("Сверяю с сервером") }
-                    Button("Остановить") { task?.cancel() }
+                    ProgressView(value: cleaner.progress) { Text(tr("Сверяю с сервером")) }
+                    Button(tr("Остановить")) { task?.cancel() }
                 }
             } else if let found = cleaner.found { result(found) } else {
                 Section {
-                    Button("Проверить") { task = Task { await cleaner.check(session.client, olderThan: days, keepsFavorites: keepsFavorites) } }
+                    Button(tr("Проверить")) { task = Task { await cleaner.check(session.client, olderThan: days, keepsFavorites: keepsFavorites) } }
                     if let problem = cleaner.problem { Text(problem).foregroundStyle(.secondary) }
-                    if let count = cleaner.deleted { Text("Удалено: \(plural(count, "снимок", "снимка", "снимков")). Место освободится, когда очистятся «Недавно удалённые».").foregroundStyle(.secondary) }
+                    if let count = cleaner.deleted { Text(tr("Удалено: \(plural(count, tr("снимок"), tr("снимка"), tr("снимков"))). Место освободится, когда очистятся «Недавно удалённые».")).foregroundStyle(.secondary) }
                 }
             }
         }
-        .navigationTitle("Освободить iPhone")
+        .navigationTitle(tr("Освободить iPhone"))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: days) { cleaner.reset() }
         .onChange(of: keepsFavorites) { cleaner.reset() }
@@ -147,14 +147,14 @@ struct PhoneCleanerView: View {
 
     private func result(_ found: PhoneCleaner.Found) -> some View {
         Section {
-            LabeledContent("Есть на сервере", value: found.assets.count.formatted())
-            LabeledContent("Можно освободить", value: found.bytes.bytes)
-            if found.missing > 0 { LabeledContent("Нет на сервере, останутся", value: found.missing.formatted()) }
-            if found.cloudOnly > 0 { LabeledContent("Только в iCloud, останутся", value: found.cloudOnly.formatted()) }
-            if !found.assets.isEmpty { Button("Удалить с iPhone", role: .destructive) { Task { await cleaner.delete() } } }
-            Button("Проверить заново") { cleaner.reset() }
+            LabeledContent(tr("Есть на сервере"), value: found.assets.count.formatted())
+            LabeledContent(tr("Можно освободить"), value: found.bytes.bytes)
+            if found.missing > 0 { LabeledContent(tr("Нет на сервере, останутся"), value: found.missing.formatted()) }
+            if found.cloudOnly > 0 { LabeledContent(tr("Только в iCloud, останутся"), value: found.cloudOnly.formatted()) }
+            if !found.assets.isEmpty { Button(tr("Удалить с iPhone"), role: .destructive) { Task { await cleaner.delete() } } }
+            Button(tr("Проверить заново")) { cleaner.reset() }
         } footer: {
-            Text("iPhone ещё раз спросит подтверждение. Снимки 30 дней лежат в «Недавно удалённых». Если включены Фото iCloud, они исчезнут и там.")
+            Text(tr("iPhone ещё раз спросит подтверждение. Снимки 30 дней лежат в «Недавно удалённых». Если включены Фото iCloud, они исчезнут и там."))
         }
     }
 }

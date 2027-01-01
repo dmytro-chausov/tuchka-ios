@@ -21,10 +21,10 @@ struct PhotoOptions: Codable, Equatable {
     enum Layout: String, Codable, CaseIterable, Identifiable {
         case months, years, flat
         var id: Self { self }
-        var title: String { switch self { case .months: "По годам и месяцам"; case .years: "По годам"; case .flat: "Всё вместе" } }
+        var title: String { switch self { case .months: tr("По годам и месяцам"); case .years: tr("По годам"); case .flat: tr("Всё вместе") } }
     }
 
-    var remoteFolder: String { folder ?? "Фото с iPhone" }
+    var remoteFolder: String { folder ?? "Фото с iPhone" } // не переводится
     var layout: Layout {
         get { folders ?? .months }
         set { folders = newValue }

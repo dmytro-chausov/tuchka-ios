@@ -15,18 +15,26 @@ final class AppSettings {
     enum Appearance: String, CaseIterable, Identifiable {
         case system, light, dark
         var id: Self { self }
-        var title: String { switch self { case .system: "Как в iPhone"; case .light: "Светлая"; case .dark: "Тёмная" } }
+        var title: String { switch self { case .system: tr("Как в iPhone"); case .light: tr("Светлая"); case .dark: tr("Тёмная") } }
         var scheme: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
+    }
+
+    enum Language: String, CaseIterable, Identifiable {
+        case system, english = "en", ukrainian = "uk", russian = "ru"
+        var id: Self { self }
+        /// Каждый язык назван по-своему: так его найдёт и тот, кто не читает на нынешнем.
+        var title: String { switch self { case .system: tr("Как в iPhone"); case .english: "English"; case .ukrainian: "Українська"; case .russian: "Русский" } } // не переводится
     }
 
     enum Sorting: String, CaseIterable, Identifiable {
         case name, modified, size
         var id: Self { self }
-        var title: String { switch self { case .name: "По имени"; case .modified: "По дате"; case .size: "По размеру" } }
+        var title: String { switch self { case .name: tr("По имени"); case .modified: tr("По дате"); case .size: tr("По размеру") } }
     }
 
     var accent: Accent { didSet { store.set(accent.rawValue, forKey: "accent") } }
     var appearance: Appearance { didSet { store.set(appearance.rawValue, forKey: "appearance") } }
+    var language: Language { didSet { Words.choose(language == .system ? nil : language.rawValue); SyncEngine.conflictWord = tr("конфликт") } }
     var sorting: Sorting { didSet { store.set(sorting.rawValue, forKey: "sorting") } }
     var wifiOnly: Bool { didSet { store.set(wifiOnly, forKey: "wifiOnly") } }
     /// ONLYOFFICE в виде для компьютера: бесплатная версия даёт править только так.
@@ -53,6 +61,7 @@ final class AppSettings {
         let store = UserDefaults.standard
         accent = store.string(forKey: "accent").flatMap(Accent.init) ?? .emerald
         appearance = store.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
+        language = Words.chosen.flatMap(Language.init) ?? .system
         sorting = store.string(forKey: "sorting").flatMap(Sorting.init) ?? .name
         wifiOnly = store.object(forKey: "wifiOnly") as? Bool ?? true
         desktopEditor = store.object(forKey: "desktopEditor") as? Bool ?? true

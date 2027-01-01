@@ -1,0 +1,7 @@
+"NSPhotoLibraryUsageDescription" = "The app sends your new photos and videos to your server.";
+"NSPhotoLibraryAddUsageDescription" = "Photos you take in the app are also saved to Photos.";
+"NSCameraUsageDescription" = "The camera is used to take photos and videos or scan documents to your server.";
+"NSMicrophoneUsageDescription" = "The microphone is used for the voice recorder and for videos with sound.";
+"NSContactsUsageDescription" = "If you turn on contacts backup, the app saves your contacts to your server.";
+"NSFaceIDUsageDescription" = "Face ID keeps your files private.";
+"NSLocalNetworkUsageDescription" = "The app connects to your server, which may be on your home network.";

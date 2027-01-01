@@ -42,7 +42,7 @@ final class UploadQueue {
 
     func add(photos: [PhotosPickerItem], to folder: String) {
         add(photos.map { photo in
-            Item(name: "Фото", folder: folder) {
+            Item(name: tr("Фото"), folder: folder) {
                 guard let media = try await photo.loadTransferable(type: PickedMedia.self) else { throw CocoaError(.fileReadUnknown) }
                 return (media.url, media.url.lastPathComponent, { try? FileManager.default.removeItem(at: media.url.deletingLastPathComponent()) })
             }
@@ -172,8 +172,8 @@ final class FileOpener {
     /// Складывает файлы и папки в один ZIP рядом с ними.
     func compress(_ items: [RemoteItem], skipping hidden: Set<String>) {
         guard let first = items.first else { return }
-        let name = (items.count > 1 ? "Архив" : first.isFolder ? first.name : (first.name as NSString).deletingPathExtension) + ".zip"
-        start(named: "Сжимаю: " + name) { [client] progress in
+        let name = (items.count > 1 ? tr("Архив") : first.isFolder ? first.name : (first.name as NSString).deletingPathExtension) + ".zip"
+        start(named: tr("Сжимаю: ") + name) { [client] progress in
             let work = Task.detached { try await client.pack(items, named: name, to: RemotePath.parent(first.path), skipping: hidden, progress: progress) }
             _ = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             return []
@@ -227,7 +227,7 @@ final class FileOpener {
                 loadingName = item.name
             }
             // Не вышло сыграть с сервера: скачиваем и открываем как обычный файл, там же покажется и ошибка связи.
-            do { asset = try await player.prepare(item) } catch { Journal.shared.write("Видео с сервера", error) }
+            do { asset = try await player.prepare(item) } catch { Journal.shared.write(tr("Видео с сервера"), error) }
             banner.cancel()
             loadingName = nil
             task = nil
@@ -259,7 +259,7 @@ final class FileOpener {
     private func load(_ items: [RemoteItem], then finish: @escaping ([URL]) -> Void) {
         let found = items.compactMap(ready)
         if found.count == items.count { return finish(found) }
-        start(named: items.count == 1 ? items[0].name : plural(items.count, "файл", "файла", "файлов")) { [weak self] progress in
+        start(named: items.count == 1 ? items[0].name : plural(items.count, tr("файл"), tr("файла"), tr("файлов"))) { [weak self] progress in
             var urls: [URL] = []
             for item in items {
                 guard let self else { throw CancellationError() }

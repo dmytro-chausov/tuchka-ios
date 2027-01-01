@@ -35,34 +35,34 @@ struct SettingsTab: View {
                             Label {
                                 Text([status.icon, status.message?.isEmpty == false ? status.message : status.kind.title].compactMap { $0 }.joined(separator: " "))
                             } icon: { Image(systemName: status.kind.symbol).foregroundStyle(status.kind.color) }
-                        } else { Label("Поставить статус", systemImage: "face.smiling") }
+                        } else { Label(tr("Поставить статус"), systemImage: "face.smiling") }
                     }
                     if let storage = settings.storage {
-                        LabeledContent("Занято", value: storage.used.bytes)
-                        LabeledContent("Выделено", value: storage.total?.bytes ?? "Безлимитно")
+                        LabeledContent(tr("Занято"), value: storage.used.bytes)
+                        LabeledContent(tr("Выделено"), value: storage.total?.bytes ?? tr("Безлимитно"))
                     }
                 }
-                Section("Аккаунты") {
+                Section(tr("Аккаунты")) {
                     ForEach(settings.accounts.filter { $0.id != session.account.id }) { account in
                         Button { app.switchTo(account) } label: {
                             LabeledContent(account.displayName, value: account.server.host() ?? "").foregroundStyle(.primary)
                         }
                     }
-                    Button("Добавить аккаунт", systemImage: "person.badge.plus") { adding = true }
+                    Button(tr("Добавить аккаунт"), systemImage: "person.badge.plus") { adding = true }
                 }
                 Section {
-                    NavigationLink(value: FilesRoute.feed) { Label("Что нового", systemImage: "bell").badge(session.notices.items.count) }
+                    NavigationLink(value: FilesRoute.feed) { Label(tr("Что нового"), systemImage: "bell").badge(session.notices.items.count) }
                     ForEach([CollectionView.Kind.recent, .favorites, .sharedWithMe, .sharedByMe], id: \.self) { kind in
                         NavigationLink(value: FilesRoute.collection(kind)) { Label(kind.title, systemImage: kind.symbol) }
                     }
-                    NavigationLink(value: FilesRoute.music) { Label("Музыка", systemImage: "music.note") }
-                    NavigationLink(value: FilesRoute.offline) { Label("Без интернета", systemImage: "arrow.down.circle") }
-                    NavigationLink(value: FilesRoute.space) { Label("Что занимает место", systemImage: "internaldrive") }
-                    NavigationLink { PhoneCleanerView() } label: { Label("Освободить iPhone", systemImage: "iphone") }
-                    NavigationLink(value: FilesRoute.trash) { Label("Корзина", systemImage: "trash") }
-                    NavigationLink(value: FilesRoute.hidden("")) { Label("Скрытые папки", systemImage: "eye.slash") }
+                    NavigationLink(value: FilesRoute.music) { Label(tr("Музыка"), systemImage: "music.note") }
+                    NavigationLink(value: FilesRoute.offline) { Label(tr("Без интернета"), systemImage: "arrow.down.circle") }
+                    NavigationLink(value: FilesRoute.space) { Label(tr("Что занимает место"), systemImage: "internaldrive") }
+                    NavigationLink { PhoneCleanerView() } label: { Label(tr("Освободить iPhone"), systemImage: "iphone") }
+                    NavigationLink(value: FilesRoute.trash) { Label(tr("Корзина"), systemImage: "trash") }
+                    NavigationLink(value: FilesRoute.hidden("")) { Label(tr("Скрытые папки"), systemImage: "eye.slash") }
                 }
-                Section("Цвет") {
+                Section(tr("Цвет")) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 10)], spacing: 14) {
                         ForEach(Accent.allCases) { accent in
                             Button { settings.accent = accent } label: {
@@ -79,40 +79,46 @@ struct SettingsTab: View {
                         }
                     }
                     .padding(.vertical, 6)
-                    Picker("Тема", selection: $settings.appearance) {
+                    Picker(tr("Тема"), selection: $settings.appearance) {
                         ForEach(AppSettings.Appearance.allCases) { Text($0.title).tag($0) }
                     }
                 }
-                Section("Синхронизация") {
-                    NavigationLink { PhotoUploadSettings() } label: {
-                        LabeledContent("Автозагрузка фото", value: uploader.isEnabled ? "Включена" : "Выключена")
+                Section {
+                    Picker(tr("Язык"), selection: $settings.language) {
+                        ForEach(AppSettings.Language.allCases) { Text($0.title).tag($0) }
                     }
-                    NavigationLink { ContactsBackupView() } label: { LabeledContent("Копия контактов", value: session.contacts.isEnabled ? "Включена" : "Выключена") }
-                    NavigationLink { PhotoTextSettings() } label: { LabeledContent("Текст на снимках", value: settings.readsPhotoText ? "Включён" : "Выключен") }
-                    Toggle("Только по Wi‑Fi", isOn: $settings.wifiOnly)
+                    .onChange(of: settings.language) { session.tellExtensions() }
+                } footer: { Text(tr("Даты и окна самого iPhone сменят язык, когда вы заново откроете приложение.")) }
+                Section(tr("Синхронизация")) {
+                    NavigationLink { PhotoUploadSettings() } label: {
+                        LabeledContent(tr("Автозагрузка фото"), value: uploader.isEnabled ? tr("Включена") : tr("Выключена"))
+                    }
+                    NavigationLink { ContactsBackupView() } label: { LabeledContent(tr("Копия контактов"), value: session.contacts.isEnabled ? tr("Включена") : tr("Выключена")) }
+                    NavigationLink { PhotoTextSettings() } label: { LabeledContent(tr("Текст на снимках"), value: settings.readsPhotoText ? tr("Включён") : tr("Выключен")) }
+                    Toggle(tr("Только по Wi‑Fi"), isOn: $settings.wifiOnly)
                 }
                 Section {
-                    Toggle("Снимки камеры сохранять в «Фото»", isOn: $settings.savesToCameraRoll)
+                    Toggle(tr("Снимки камеры сохранять в «Фото»"), isOn: $settings.savesToCameraRoll)
                     if PhoneFiles.isBuiltIn { PhoneFilesToggle() }
-                    Toggle("Уведомления сервера", isOn: Binding(get: { settings.notifies }, set: setNotifies))
-                    Toggle("Закрывать на Face ID", isOn: Binding(get: { settings.lockEnabled }, set: setLock))
+                    Toggle(tr("Уведомления сервера"), isOn: Binding(get: { settings.notifies }, set: setNotifies))
+                    Toggle(tr("Закрывать на Face ID"), isOn: Binding(get: { settings.lockEnabled }, set: setLock))
                     Button { Cache.clear(); cacheSize = 0 } label: {
-                        LabeledContent("Очистить скачанное для просмотра", value: cacheSize?.bytes ?? "…")
+                        LabeledContent(tr("Очистить скачанное для просмотра"), value: cacheSize?.bytes ?? "…")
                     }
-                    NavigationLink(value: FilesRoute.journal) { Text("Журнал ошибок") }
-                } header: { Text("Этот iPhone") } footer: { Text("Приложение проверяет уведомления само, когда iPhone его разбудит, поэтому они приходят с задержкой. Папки синхронизации и файлы «Без интернета» очистка не трогает.") }
+                    NavigationLink(value: FilesRoute.journal) { Text(tr("Журнал ошибок")) }
+                } header: { Text(tr("Этот iPhone")) } footer: { Text(tr("Приложение проверяет уведомления само, когда iPhone его разбудит, поэтому они приходят с задержкой. Папки синхронизации и файлы «Без интернета» очистка не трогает.")) }
                 Section {
-                    Button("Выйти", role: .destructive) { leaving = true }
-                        .confirmationDialog("Выйти из аккаунта?", isPresented: $leaving, titleVisibility: .visible) {
-                            Button("Выйти", role: .destructive) { Task { await app.signOut() } }
-                            Button("Отменить", role: .cancel) {}
-                        } message: { Text("Файлы из папок синхронизации останутся на iPhone.") }
+                    Button(tr("Выйти"), role: .destructive) { leaving = true }
+                        .confirmationDialog(tr("Выйти из аккаунта?"), isPresented: $leaving, titleVisibility: .visible) {
+                            Button(tr("Выйти"), role: .destructive) { Task { await app.signOut() } }
+                            Button(tr("Отменить"), role: .cancel) {}
+                        } message: { Text(tr("Файлы из папок синхронизации останутся на iPhone.")) }
                 } footer: {
-                    Text("Nextcloud Sync \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nНеофициальное приложение для серверов Nextcloud. Не связано с компанией Nextcloud GmbH.")
+                    Text(tr("Nextcloud Sync \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nНеофициальное приложение для серверов Nextcloud. Не связано с компанией Nextcloud GmbH."))
                         .padding(.top, 8)
                 }
             }
-            .navigationTitle("Аккаунт")
+            .navigationTitle(tr("Аккаунт"))
             .navigationDestination(for: FilesRoute.self) { route in
                 switch route {
                 case .hidden(""): HiddenFoldersView(push: { path.append($0) })
@@ -128,7 +134,7 @@ struct SettingsTab: View {
             .onAppear { Task { await session.refreshStorage() } }
             .refreshable { await session.refreshStorage() }
             .sheet(isPresented: $adding) {
-                LoginView().overlay(alignment: .topTrailing) { Button("Отменить") { adding = false }.padding(20) }
+                LoginView().overlay(alignment: .topTrailing) { Button(tr("Отменить")) { adding = false }.padding(20) }
             }
         }
     }
@@ -140,14 +146,14 @@ struct SettingsTab: View {
             let allowed = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
             if !allowed {
                 settings.notifies = false
-                app.message = "iPhone не разрешил уведомления. Их можно включить в настройках iPhone."
+                app.message = tr("iPhone не разрешил уведомления. Их можно включить в настройках iPhone.")
             }
         }
     }
 
     private func setLock(_ on: Bool) {
         if on, !LockScreen.canAuthenticate() {
-            app.message = "Сначала включите код-пароль или Face ID в настройках iPhone."
+            app.message = tr("Сначала включите код-пароль или Face ID в настройках iPhone.")
             return
         }
         settings.lockEnabled = on

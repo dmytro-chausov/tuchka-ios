@@ -44,16 +44,16 @@ struct PhotosTab: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                Picker("Вид", selection: $page) { ForEach(Page.allCases) { Text($0.rawValue).tag($0) } }
+                Picker(tr("Вид"), selection: $page) { ForEach(Page.allCases) { Text(tr(key: $0.rawValue)).tag($0) } }
                     .pickerStyle(.segmented).padding(.horizontal, 20).padding(.vertical, 8).background(.bar)
             }
-            .navigationTitle("Фото")
+            .navigationTitle(tr("Фото"))
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: PhotoAlbum.self) { AlbumView(album: $0) }
             .toolbar {
                 if page != .albums {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Папки", systemImage: folders.isEmpty ? "folder" : "folder.fill") { choosingFolders = true }
+                        Button(tr("Папки"), systemImage: folders.isEmpty ? "folder" : "folder.fill") { choosingFolders = true }
                     }
                 }
             }
@@ -76,10 +76,10 @@ struct PhotosTab: View {
                                 Button { session.opener.open(item, among: session.hidden.visible(items)) } label: { PhotoCell(item: item) }
                                     .buttonStyle(.plain)
                                     .contextMenu {
-                                        Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send([item]) }
-                                        if item.canShare { Button("Ссылка на сервер", systemImage: "link") { session.shareLink(for: item) } }
-                                        Button("Добавить в альбом", systemImage: "rectangle.stack.badge.plus") { choosingAlbum = item }
-                                        Button("Доступ и версии", systemImage: "person.2") { session.details = .init(item: item, page: .access) }
+                                        Button(tr("Отправить файл"), systemImage: "square.and.arrow.up") { session.opener.send([item]) }
+                                        if item.canShare { Button(tr("Ссылка на сервер"), systemImage: "link") { session.shareLink(for: item) } }
+                                        Button(tr("Добавить в альбом"), systemImage: "rectangle.stack.badge.plus") { choosingAlbum = item }
+                                        Button(tr("Доступ и версии"), systemImage: "person.2") { session.details = .init(item: item, page: .access) }
                                     }
                             }
                         }
@@ -91,8 +91,8 @@ struct PhotosTab: View {
             }
             .overlay {
                 if items.isEmpty {
-                    if let problem { ContentUnavailableView("Фото не загрузились", systemImage: "wifi.exclamationmark", description: Text(problem)) }
-                    else if complete { ContentUnavailableView("Пока нет фото", systemImage: "photo.on.rectangle", description: Text(folders.isEmpty ? "Здесь появятся все фото и видео с сервера." : "В выбранных папках нет фото и видео.")) }
+                    if let problem { ContentUnavailableView(tr("Фото не загрузились"), systemImage: "wifi.exclamationmark", description: Text(problem)) }
+                    else if complete { ContentUnavailableView(tr("Пока нет фото"), systemImage: "photo.on.rectangle", description: Text(folders.isEmpty ? tr("Здесь появятся все фото и видео с сервера.") : tr("В выбранных папках нет фото и видео."))) }
                     else { ProgressView() }
                 }
             }
@@ -106,7 +106,7 @@ struct PhotosTab: View {
             .onChange(of: uploader.isRunning) { _, running in if !running, uploader.isEnabled { Task { await reload() } } }
             .sheet(isPresented: $settingsOpen) {
                 NavigationStack {
-                    PhotoUploadSettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { settingsOpen = false } } }
+                    PhotoUploadSettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { settingsOpen = false } } }
                 }
             }
     }
@@ -151,7 +151,7 @@ private struct OnThisDay: View {
     var body: some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("В этот день").font(.title3.bold()).padding(.horizontal, 20)
+                Text(tr("В этот день")).font(.title3.bold()).padding(.horizontal, 20)
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 8) {
                         ForEach(items) { item in
@@ -227,16 +227,16 @@ struct UploadStatusRow: View {
     }
 
     private var title: String {
-        if !uploader.isEnabled { return "Включить автозагрузку" }
-        if uploader.isRunning, uploader.remaining > 0 { return "Отправляю, осталось \(uploader.remaining.formatted())" }
-        return uploader.problem == nil ? "Всё на сервере" : "Автозагрузка ждёт"
+        if !uploader.isEnabled { return tr("Включить автозагрузку") }
+        if uploader.isRunning, uploader.remaining > 0 { return tr("Отправляю, осталось \(uploader.remaining.formatted())") }
+        return uploader.problem == nil ? tr("Всё на сервере") : tr("Автозагрузка ждёт")
     }
 
     private var detail: String {
-        if !uploader.isEnabled { return "Новые фото с iPhone сами попадут на сервер" }
+        if !uploader.isEnabled { return tr("Новые фото с iPhone сами попадут на сервер") }
         if uploader.isRunning, let name = uploader.currentName { return name }
         if let problem = uploader.problem { return problem }
-        return "Отправлено: \(uploader.uploadedCount.formatted())"
+        return tr("Отправлено: \(uploader.uploadedCount.formatted())")
     }
 }
 
@@ -251,35 +251,35 @@ struct PhotoUploadSettings: View {
         @Bindable var settings = settings
         Form {
             Section {
-                Toggle("Автозагрузка", isOn: Binding(get: { uploader.isEnabled }, set: { if $0 { choosing = true } else { uploader.disable() } }))
-                    .confirmationDialog("Что отправлять?", isPresented: $choosing, titleVisibility: .visible) {
-                        Button("Только новые") { Task { await uploader.enable(everything: false) } }
-                        Button("Все фото с iPhone") { Task { await uploader.enable(everything: true) } }
-                        Button("Отменить", role: .cancel) {}
+                Toggle(tr("Автозагрузка"), isOn: Binding(get: { uploader.isEnabled }, set: { if $0 { choosing = true } else { uploader.disable() } }))
+                    .confirmationDialog(tr("Что отправлять?"), isPresented: $choosing, titleVisibility: .visible) {
+                        Button(tr("Только новые")) { Task { await uploader.enable(everything: false) } }
+                        Button(tr("Все фото с iPhone")) { Task { await uploader.enable(everything: true) } }
+                        Button(tr("Отменить"), role: .cancel) {}
                     }
                 if uploader.isEnabled {
-                    Toggle("Вместе с видео", isOn: $uploader.includesVideos)
+                    Toggle(tr("Вместе с видео"), isOn: $uploader.includesVideos)
                 }
             } footer: {
-                Text("Фото с iPhone сами по себе не удаляются.")
+                Text(tr("Фото с iPhone сами по себе не удаляются."))
             }
             Section {
                 Button { choosingFolder = true } label: {
-                    LabeledContent("Папка на сервере") { Text(uploader.options.remoteFolder.isEmpty ? "Файлы" : uploader.options.remoteFolder) }
+                    LabeledContent(tr("Папка на сервере")) { Text(uploader.options.remoteFolder.isEmpty ? tr("Файлы") : uploader.options.remoteFolder) }
                 }
                 .foregroundStyle(.primary)
-                Picker("Внутри неё", selection: $uploader.options.layout) {
+                Picker(tr("Внутри неё"), selection: $uploader.options.layout) {
                     ForEach(PhotoOptions.Layout.allCases) { Text($0.title).tag($0) }
                 }
                 NavigationLink { AlbumPicker() } label: {
-                    LabeledContent("Альбомы", value: uploader.options.albumIDs.isEmpty ? "Все фото" : uploader.options.albumIDs.count.formatted())
+                    LabeledContent(tr("Альбомы"), value: uploader.options.albumIDs.isEmpty ? tr("Все фото") : uploader.options.albumIDs.count.formatted())
                 }
-            } header: { Text("Откуда и куда") } footer: { Text("Уже отправленные снимки останутся на прежнем месте.") }
+            } header: { Text(tr("Откуда и куда")) } footer: { Text(tr("Уже отправленные снимки останутся на прежнем месте.")) }
             if let problem = uploader.problem {
                 Section {
                     Text(problem)
                     if uploader.authorization == .denied || uploader.authorization == .restricted {
-                        Button("Открыть настройки iPhone") {
+                        Button(tr("Открыть настройки iPhone")) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                         }
                     }
@@ -287,46 +287,46 @@ struct PhotoUploadSettings: View {
             }
             if uploader.isEnabled {
                 Section {
-                    LabeledContent("Отправлено", value: uploader.uploadedCount.formatted())
-                    if let date = uploader.lastFinished { LabeledContent("Последняя проверка", value: date.formatted(.relative(presentation: .named))) }
-                    Button("Проверить сейчас") { uploader.start(manually: true) }.disabled(uploader.isRunning)
-                    if uploader.hasSkipped { Button("Отправить и старые фото") { uploader.uploadSkipped() } }
+                    LabeledContent(tr("Отправлено"), value: uploader.uploadedCount.formatted())
+                    if let date = uploader.lastFinished { LabeledContent(tr("Последняя проверка"), value: date.formatted(.relative(presentation: .named))) }
+                    Button(tr("Проверить сейчас")) { uploader.start(manually: true) }.disabled(uploader.isRunning)
+                    if uploader.hasSkipped { Button(tr("Отправить и старые фото")) { uploader.uploadSkipped() } }
                 }
             }
             Section {
-                Toggle("Имена по дате съёмки", isOn: $uploader.options.namesByDate)
+                Toggle(tr("Имена по дате съёмки"), isOn: $uploader.options.namesByDate)
                 if uploader.options.namesByDate {
-                    LabeledContent("Маска") {
+                    LabeledContent(tr("Маска")) {
                         TextField(PhotoOptions.defaultMask, text: $uploader.options.mask)
                             .multilineTextAlignment(.trailing).textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                 }
-            } header: { Text("Дополнительно") } footer: {
+            } header: { Text(tr("Дополнительно")) } footer: {
                 Text(uploader.options.namesByDate
-                     ? "Получится: \(uploader.options.baseName(original: "IMG_5126", date: .now)).jpg\nyy год, MM месяц, dd день, HH часы, mm минуты, ss секунды. Четыре цифры в конце добавляются всегда."
-                     : "Сейчас файлы называются как в камере, например IMG_5126.HEIC.")
+                     ? tr("Получится: \(uploader.options.baseName(original: "IMG_5126", date: .now)).jpg\nyy год, MM месяц, dd день, HH часы, mm минуты, ss секунды. Четыре цифры в конце добавляются всегда.")
+                     : tr("Сейчас файлы называются как в камере, например IMG_5126.HEIC."))
             }
             Section {
-                Toggle("Наибольшая совместимость", isOn: $uploader.options.convertsToJPEG)
-            } footer: { Text("Фото HEIC отправляются в формате JPEG. На iPhone они не меняются.") }
+                Toggle(tr("Наибольшая совместимость"), isOn: $uploader.options.convertsToJPEG)
+            } footer: { Text(tr("Фото HEIC отправляются в формате JPEG. На iPhone они не меняются.")) }
             Section {
                 Toggle("Live Photo", isOn: $uploader.options.livePhotos)
-            } footer: { Text("Вместе со снимком отправляется его видео. Если выключить, отправится только фото.") }
+            } footer: { Text(tr("Вместе со снимком отправляется его видео. Если выключить, отправится только фото.")) }
             Section {
-                Toggle("Удалять с iPhone после загрузки", isOn: $uploader.options.deletesUploaded)
+                Toggle(tr("Удалять с iPhone после загрузки"), isOn: $uploader.options.deletesUploaded)
             } footer: {
-                Text("После загрузки iPhone спросит, удалить ли отправленные снимки. Они ещё 30 дней лежат в «Недавно удалённых». Если включены Фото iCloud, снимки исчезнут и там.")
+                Text(tr("После загрузки iPhone спросит, удалить ли отправленные снимки. Они ещё 30 дней лежат в «Недавно удалённых». Если включены Фото iCloud, снимки исчезнут и там."))
             }
             Section {
-                Toggle("Только по Wi‑Fi", isOn: $settings.wifiOnly)
+                Toggle(tr("Только по Wi‑Fi"), isOn: $settings.wifiOnly)
             } footer: {
-                Text("Действует и на папки. Пока приложение закрыто, iOS сама решает, когда дать ему поработать, обычно несколько раз в день. Чтобы всё ушло сразу, откройте приложение.")
+                Text(tr("Действует и на папки. Пока приложение закрыто, iOS сама решает, когда дать ему поработать, обычно несколько раз в день. Чтобы всё ушло сразу, откройте приложение."))
             }
         }
         .sheet(isPresented: $choosingFolder) {
-            FolderPicker(title: "Куда отправлять фото", action: "Выбрать эту папку", obstacle: { _ in nil }) { uploader.options.folder = $0 }
+            FolderPicker(title: tr("Куда отправлять фото"), action: tr("Выбрать эту папку"), obstacle: { _ in nil }) { uploader.options.folder = $0 }
         }
-        .navigationTitle("Автозагрузка")
+        .navigationTitle(tr("Автозагрузка"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -352,25 +352,25 @@ private struct PhotoFolders: View {
                             }
                             .lineLimit(1)
                             Spacer(minLength: 8)
-                            Button("Убрать", systemImage: "minus.circle") { set(folders.filter { $0 != folder }) }
+                            Button(tr("Убрать"), systemImage: "minus.circle") { set(folders.filter { $0 != folder }) }
                                 .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
                         }
                     }
-                    Button("Добавить папку", systemImage: "plus") { adding = true }
+                    Button(tr("Добавить папку"), systemImage: "plus") { adding = true }
                 } footer: {
                     Text(folders.isEmpty
-                         ? "Сейчас видны фото и видео со всего облака. Добавьте папки, и лента с картой покажут только их."
-                         : "Лента и карта показывают фото и видео из этих папок и всего, что внутри них.")
+                         ? tr("Сейчас видны фото и видео со всего облака. Добавьте папки, и лента с картой покажут только их.")
+                         : tr("Лента и карта показывают фото и видео из этих папок и всего, что внутри них."))
                 }
-                if !folders.isEmpty { Section { Button("Показывать всё облако") { set([]) } } }
+                if !folders.isEmpty { Section { Button(tr("Показывать всё облако")) { set([]) } } }
             }
-            .navigationTitle("Папки с фото")
+            .navigationTitle(tr("Папки с фото"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() } } }
             .sheet(isPresented: $adding) {
-                FolderPicker(title: "Папка с фото", action: "Добавить эту папку", obstacle: { folder in
-                    if folder.isEmpty { return "Откройте нужную папку." }
-                    return folders.contains(folder) ? "Эта папка уже выбрана." : nil
+                FolderPicker(title: tr("Папка с фото"), action: tr("Добавить эту папку"), obstacle: { folder in
+                    if folder.isEmpty { return tr("Откройте нужную папку.") }
+                    return folders.contains(folder) ? tr("Эта папка уже выбрана.") : nil
                 }) { set(folders + [$0]) }
             }
         }
@@ -387,7 +387,7 @@ private struct AlbumPicker: View {
     var body: some View {
         List {
             Section {
-                row("Все фото", count: nil, on: uploader.options.albumIDs.isEmpty) { uploader.setAlbums([]) }
+                row(tr("Все фото"), count: nil, on: uploader.options.albumIDs.isEmpty) { uploader.setAlbums([]) }
             }
             Section {
                 ForEach(albums) { album in
@@ -396,9 +396,9 @@ private struct AlbumPicker: View {
                         uploader.setAlbums(chosen ? uploader.options.albumIDs.filter { $0 != album.id } : uploader.options.albumIDs + [album.id])
                     }
                 }
-            } footer: { if albums.isEmpty { Text("Альбомы появятся, когда вы включите автозагрузку и разрешите доступ к фото.") } }
+            } footer: { if albums.isEmpty { Text(tr("Альбомы появятся, когда вы включите автозагрузку и разрешите доступ к фото.")) } }
         }
-        .navigationTitle("Альбомы")
+        .navigationTitle(tr("Альбомы"))
         .task { albums = uploader.albums() }
     }
 

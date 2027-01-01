@@ -45,10 +45,10 @@ final class SyncStore {
 
     /// Почему эту папку нельзя добавить; nil — можно.
     func obstacle(for remote: String) -> String? {
-        if remote.isEmpty { return "Выберите папку внутри: всё хранилище сразу может не поместиться на телефон." }
-        if pairs.contains(where: { $0.remote == remote }) { return "Эта папка уже синхронизируется." }
+        if remote.isEmpty { return tr("Выберите папку внутри: всё хранилище сразу может не поместиться на телефон.") }
+        if pairs.contains(where: { $0.remote == remote }) { return tr("Эта папка уже синхронизируется.") }
         if pairs.contains(where: { RemotePath.isInside(remote, $0.remote) || RemotePath.isInside($0.remote, remote) }) {
-            return "Одна папка синхронизации не может лежать внутри другой."
+            return tr("Одна папка синхронизации не может лежать внутри другой.")
         }
         return nil
     }
@@ -111,7 +111,7 @@ final class SyncStore {
         tasks[pair.id] = Task {
             defer { tasks[pair.id] = nil }
             if automatic, !(await NetworkState.shared.allowsAutomaticTransfer(wifiOnly: AppSettings.shared.wifiOnly)) {
-                status[pair.id] = .waiting(AppSettings.shared.wifiOnly ? "Жду Wi‑Fi" : "Жду интернет")
+                status[pair.id] = .waiting(AppSettings.shared.wifiOnly ? tr("Жду Wi‑Fi") : tr("Жду интернет"))
                 return
             }
             status[pair.id] = .running(nil)
@@ -140,7 +140,7 @@ final class SyncStore {
                 status[pair.id] = .remoteMissing
             } catch {
                 guard pairs.contains(where: { $0.id == pair.id }) else { return }
-                Journal.shared.write("Синхронизация", error)
+                Journal.shared.write(tr("Синхронизация"), error)
                 status[pair.id] = error.isCancellation ? .idle : .failed(error.russian)
             }
         }

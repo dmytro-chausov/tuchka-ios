@@ -40,13 +40,13 @@ struct CameraView: UIViewControllerRepresentable {
 
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
             let keep = AppSettings.shared.savesToCameraRoll
-            if let movie = info[.mediaURL] as? URL, let copy = try? temporaryFile(captureName("Видео", movie.pathExtension.lowercased())) {
+            if let movie = info[.mediaURL] as? URL, let copy = try? temporaryFile(captureName(tr("Видео"), movie.pathExtension.lowercased())) {
                 guard (try? FileManager.default.copyItem(at: movie, to: copy)) != nil else { return done(nil) }
                 if keep { UISaveVideoAtPathToSavedPhotosAlbum(movie.path, nil, nil, nil) }
                 return done(copy)
             }
             guard let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.92),
-                  let file = try? temporaryFile(captureName("Фото", "jpg")), (try? data.write(to: file)) != nil else { return done(nil) }
+                  let file = try? temporaryFile(captureName(tr("Снимок"), "jpg")), (try? data.write(to: file)) != nil else { return done(nil) }
             if keep { UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil) }
             done(file)
         }
@@ -87,7 +87,7 @@ struct ScannerView: UIViewControllerRepresentable {
                 let small = page.jpegData(compressionQuality: 0.6).flatMap(UIImage.init(data:)) ?? page
                 if let sheet = PDFPage(image: small) { document.insert(sheet, at: index) }
             }
-            let file = try temporaryFile(captureName("Скан", "pdf"))
+            let file = try temporaryFile(captureName(tr("Скан"), "pdf"))
             guard document.write(to: file) else { throw CocoaError(.fileWriteUnknown) }
             return file
         }
@@ -104,7 +104,7 @@ struct RecorderView: View {
 
     var body: some View {
         VStack(spacing: 28) {
-            Text("Диктофон").font(.headline)
+            Text(tr("Диктофон")).font(.headline)
             if let problem {
                 Text(problem).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else if let started {
@@ -120,8 +120,8 @@ struct RecorderView: View {
                 .animation(.snappy, value: recorder == nil)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(recorder == nil ? "Начать запись" : "Закончить и отправить")
-            Text(recorder == nil ? "Нажмите, чтобы начать" : "Нажмите ещё раз, и запись уйдёт на сервер").font(.footnote).foregroundStyle(.secondary)
+            .accessibilityLabel(recorder == nil ? tr("Начать запись") : tr("Закончить и отправить"))
+            Text(recorder == nil ? tr("Нажмите, чтобы начать") : tr("Нажмите ещё раз, и запись уйдёт на сервер")).font(.footnote).foregroundStyle(.secondary)
         }
         .padding(28)
         .frame(maxWidth: .infinity)
@@ -132,20 +132,20 @@ struct RecorderView: View {
 
     private func start() async {
         guard await AVAudioApplication.requestRecordPermission() else {
-            problem = "Нет доступа к микрофону. Его можно дать в настройках iPhone."
+            problem = tr("Нет доступа к микрофону. Его можно дать в настройках iPhone.")
             return
         }
         do {
             try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default)
             try AVAudioSession.sharedInstance().setActive(true)
-            let new = try AVAudioRecorder(url: temporaryFile(captureName("Запись", "m4a")), settings: [
+            let new = try AVAudioRecorder(url: temporaryFile(captureName(tr("Запись"), "m4a")), settings: [
                 AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 1,
                 AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
             ])
             guard new.record() else { throw CocoaError(.fileWriteUnknown) }
             recorder = new
             started = .now
-        } catch { problem = "Микрофон сейчас занят. Попробуйте ещё раз." }
+        } catch { problem = tr("Микрофон сейчас занят. Попробуйте ещё раз.") }
     }
 
     private func finish() {

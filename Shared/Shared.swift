@@ -37,6 +37,7 @@ struct SharedLogin: Codable {
     var accent: String
     /// Эти папки расширения не показывают.
     var hidden: [String]
+    var language: String?
 
     private static let id = "shared-login"
 
@@ -69,34 +70,34 @@ extension Error {
         switch self {
         case let error as CloudError:
             switch error {
-            case .badAddress: return "Проверьте адрес сервера: он выглядит как cloud.example.com."
-            case .notNextcloud: return "По этому адресу нет сервера Nextcloud. Проверьте адрес."
-            case .unauthorized: return "Сервер больше не принимает этот вход. Выйдите на вкладке «Аккаунт» и войдите снова: папки и настройки сохранятся."
-            case .forbidden: return "У вас нет прав на это действие."
-            case .notFound: return "Этого файла или папки на сервере уже нет."
-            case .changedOnServer: return "Файл на сервере успели изменить. Обновите папку и попробуйте ещё раз."
-            case .alreadyExists: return "Файл или папка с таким именем уже есть."
-            case .locked: return "Файл сейчас занят другим человеком или программой."
-            case .noSpace: return "На сервере закончилось место."
-            case .maintenance: return "Сервер на обслуживании. Попробуйте позже."
-            case .redirected(let address): return "Сервер переехал на другой адрес: \(address). Войдите заново с новым адресом."
-            case .untrustedCertificate: return "Сертификат сервера изменился. Если вы его не меняли, не продолжайте. Если меняли, войдите заново."
-            case .loginExpired: return "Время на вход вышло. Попробуйте ещё раз."
-            case .http(let code): return "Сервер ответил ошибкой \(code)."
-            case .badResponse: return "Сервер прислал непонятный ответ."
+            case .badAddress: return tr("Проверьте адрес сервера: он выглядит как cloud.example.com.")
+            case .notNextcloud: return tr("По этому адресу нет сервера Nextcloud. Проверьте адрес.")
+            case .unauthorized: return tr("Сервер больше не принимает этот вход. Выйдите на вкладке «Аккаунт» и войдите снова: папки и настройки сохранятся.")
+            case .forbidden: return tr("У вас нет прав на это действие.")
+            case .notFound: return tr("Этого файла или папки на сервере уже нет.")
+            case .changedOnServer: return tr("Файл на сервере успели изменить. Обновите папку и попробуйте ещё раз.")
+            case .alreadyExists: return tr("Файл или папка с таким именем уже есть.")
+            case .locked: return tr("Файл сейчас занят другим человеком или программой.")
+            case .noSpace: return tr("На сервере закончилось место.")
+            case .maintenance: return tr("Сервер на обслуживании. Попробуйте позже.")
+            case .redirected(let address): return tr("Сервер переехал на другой адрес: \(address). Войдите заново с новым адресом.")
+            case .untrustedCertificate: return tr("Сертификат сервера изменился. Если вы его не меняли, не продолжайте. Если меняли, войдите заново.")
+            case .loginExpired: return tr("Время на вход вышло. Попробуйте ещё раз.")
+            case .http(let code): return tr("Сервер ответил ошибкой \(code).")
+            case .badResponse: return tr("Сервер прислал непонятный ответ.")
             }
         case let error as URLError:
             switch error.code {
-            case .notConnectedToInternet, .dataNotAllowed: return "Нет интернета."
-            case .timedOut: return "Сервер не отвечает."
-            case .cannotFindHost, .dnsLookupFailed: return "Сервер с таким адресом не найден."
-            case .cannotConnectToHost: return "Не удалось подключиться к серверу."
-            case .secureConnectionFailed: return "Сервер не поддерживает защищённое соединение. Если он работает без https, начните адрес с http://"
-            case .networkConnectionLost: return "Связь оборвалась. Попробуйте ещё раз."
+            case .notConnectedToInternet, .dataNotAllowed: return tr("Нет интернета.")
+            case .timedOut: return tr("Сервер не отвечает.")
+            case .cannotFindHost, .dnsLookupFailed: return tr("Сервер с таким адресом не найден.")
+            case .cannotConnectToHost: return tr("Не удалось подключиться к серверу.")
+            case .secureConnectionFailed: return tr("Сервер не поддерживает защищённое соединение. Если он работает без https, начните адрес с http://")
+            case .networkConnectionLost: return tr("Связь оборвалась. Попробуйте ещё раз.")
             default: return error.localizedDescription
             }
-        case is Keychain.Failure: return "iPhone не дал сохранить вход в связке ключей."
-        default: return localizedDescription
+        case is Keychain.Failure: return tr("iPhone не дал сохранить вход в связке ключей.")
+        default: return tr(key: localizedDescription)
         }
     }
 }

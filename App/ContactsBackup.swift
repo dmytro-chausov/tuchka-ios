@@ -48,7 +48,7 @@ final class ContactsBackup {
                 guard try await CNContactStore().requestAccess(for: .contacts) else { throw CNError(.authorizationDenied) }
                 progress = 0
                 let cards = try await Task.detached { try Self.cards() }.value
-                try await client.ensureAddressBook(Self.book, title: "Контакты с iPhone")
+                try await client.ensureAddressBook(Self.book, title: tr("Контакты с iPhone"))
                 for (index, card) in cards.enumerated() {
                     try Task.checkCancellation()
                     let mark = card.text.sha256
@@ -61,7 +61,7 @@ final class ContactsBackup {
                 state.last = .now
             } catch is CNError {
                 state.enabled = false
-                problem = "Нет доступа к контактам. Его можно дать в настройках iPhone."
+                problem = tr("Нет доступа к контактам. Его можно дать в настройках iPhone.")
             } catch { if !error.isCancellation { problem = error.russian } }
         }
     }
@@ -87,20 +87,20 @@ struct ContactsBackupView: View {
         let backup = session.contacts
         Form {
             Section {
-                Toggle("Копировать контакты", isOn: Binding(get: { backup.isEnabled }, set: backup.setEnabled))
+                Toggle(tr("Копировать контакты"), isOn: Binding(get: { backup.isEnabled }, set: backup.setEnabled))
             } footer: {
-                Text("Контакты копируются в отдельную книгу «Контакты с iPhone» на вашем сервере, без фотографий. Удалённые на iPhone контакты в копии остаются. На самом iPhone ничего не меняется.")
+                Text(tr("Контакты копируются в отдельную книгу «Контакты с iPhone» на вашем сервере, без фотографий. Удалённые на iPhone контакты в копии остаются. На самом iPhone ничего не меняется."))
             }
             if backup.isEnabled {
                 Section {
-                    LabeledContent("В копии", value: plural(backup.count, "контакт", "контакта", "контактов"))
-                    if let date = backup.last { LabeledContent("Обновлено", value: date.formatted(.relative(presentation: .named))) }
-                    if let progress = backup.progress { ProgressView(value: progress) } else { Button("Обновить сейчас") { backup.start() } }
-                } footer: { Text("Обновляется раз в сутки, когда вы открываете приложение.") }
+                    LabeledContent(tr("В копии"), value: plural(backup.count, tr("контакт"), tr("контакта"), tr("контактов")))
+                    if let date = backup.last { LabeledContent(tr("Обновлено"), value: date.formatted(.relative(presentation: .named))) }
+                    if let progress = backup.progress { ProgressView(value: progress) } else { Button(tr("Обновить сейчас")) { backup.start() } }
+                } footer: { Text(tr("Обновляется раз в сутки, когда вы открываете приложение.")) }
             }
             if let problem = backup.problem { Section { Text(problem) } }
         }
-        .navigationTitle("Копия контактов")
+        .navigationTitle(tr("Копия контактов"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

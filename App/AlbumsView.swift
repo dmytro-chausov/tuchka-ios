@@ -19,7 +19,7 @@ struct AlbumsPage: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Cover(album: album)
                             Text(album.name).font(.body.weight(.semibold)).lineLimit(1).padding(.top, 5)
-                            Text(plural(album.count, "снимок", "снимка", "снимков")).font(.footnote).foregroundStyle(.secondary)
+                            Text(plural(album.count, tr("снимок"), tr("снимка"), tr("снимков"))).font(.footnote).foregroundStyle(.secondary)
                         }
                         .contentShape(.rect)
                     }
@@ -31,18 +31,18 @@ struct AlbumsPage: View {
         .overlay {
             if albums.isEmpty {
                 if !loaded { ProgressView() }
-                else if let problem { ContentUnavailableView("Альбомы не открылись", systemImage: "wifi.exclamationmark", description: Text(problem)) }
-                else { ContentUnavailableView("Альбомов пока нет", systemImage: "rectangle.stack", description: Text("Создайте первый кнопкой с плюсом.")) }
+                else if let problem { ContentUnavailableView(tr("Альбомы не открылись"), systemImage: "wifi.exclamationmark", description: Text(problem)) }
+                else { ContentUnavailableView(tr("Альбомов пока нет"), systemImage: "rectangle.stack", description: Text(tr("Создайте первый кнопкой с плюсом."))) }
             }
         }
-        .toolbar { Button("Новый альбом", systemImage: "plus") { name = ""; naming = true } }
-        .alert("Новый альбом", isPresented: $naming) {
-            TextField("Название", text: $name)
-            Button("Создать") {
+        .toolbar { Button(tr("Новый альбом"), systemImage: "plus") { name = ""; naming = true } }
+        .alert(tr("Новый альбом"), isPresented: $naming) {
+            TextField(tr("Название"), text: $name)
+            Button(tr("Создать")) {
                 let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
                 if RemotePath.isSafeName(title) { session.perform { try await $0.createAlbum(title) } }
             }
-            Button("Отменить", role: .cancel) {}
+            Button(tr("Отменить"), role: .cancel) {}
         }
         .refreshable { await load() }
         .task(id: session.revision) { await load() }
@@ -53,7 +53,7 @@ struct AlbumsPage: View {
             albums = try await session.client.albums()
             problem = nil
         } catch CloudError.notFound {
-            problem = "На сервере нет приложения «Фото»."
+            problem = tr("На сервере нет приложения «Фото».")
         } catch { if !error.isCancellation { problem = error.russian } }
         loaded = true
     }
@@ -98,8 +98,8 @@ struct AlbumView: View {
                     Button { session.opener.open(item, among: shown) } label: { PhotoCell(item: item) }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            Button("Отправить файл", systemImage: "square.and.arrow.up") { session.opener.send([item]) }
-                            Button("Убрать из альбома", systemImage: "minus.circle") { session.perform { try await $0.remove(item, from: album) } }
+                            Button(tr("Отправить файл"), systemImage: "square.and.arrow.up") { session.opener.send([item]) }
+                            Button(tr("Убрать из альбома"), systemImage: "minus.circle") { session.perform { try await $0.remove(item, from: album) } }
                         }
                 }
             }
@@ -107,31 +107,31 @@ struct AlbumView: View {
         .overlay {
             if shown.isEmpty {
                 if !loaded { ProgressView() }
-                else { ContentUnavailableView(problem ?? "В альбоме пусто", systemImage: "photo", description: Text(problem == nil ? "Долгое нажатие на снимок в ленте добавит его сюда." : "")) }
+                else { ContentUnavailableView(problem ?? tr("В альбоме пусто"), systemImage: "photo", description: Text(problem == nil ? tr("Долгое нажатие на снимок в ленте добавит его сюда.") : "")) }
             }
         }
         .navigationTitle(album.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Menu("Действия", systemImage: "ellipsis") {
-                Button("Переименовать", systemImage: "pencil") { name = album.name; renaming = true }
-                Button("Удалить альбом", systemImage: "trash", role: .destructive) { deleting = true }
+            Menu(tr("Действия"), systemImage: "ellipsis") {
+                Button(tr("Переименовать"), systemImage: "pencil") { name = album.name; renaming = true }
+                Button(tr("Удалить альбом"), systemImage: "trash", role: .destructive) { deleting = true }
             }
         }
-        .alert("Название альбома", isPresented: $renaming) {
-            TextField("Название", text: $name)
-            Button("Сохранить") {
+        .alert(tr("Название альбома"), isPresented: $renaming) {
+            TextField(tr("Название"), text: $name)
+            Button(tr("Сохранить")) {
                 let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard title != album.name, RemotePath.isSafeName(title) else { return }
                 session.perform { try await $0.renameAlbum(album, to: title) }
                 dismiss()
             }
-            Button("Отменить", role: .cancel) {}
+            Button(tr("Отменить"), role: .cancel) {}
         }
-        .confirmationDialog("Удалить альбом «\(album.name)»?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Удалить", role: .destructive) { session.perform { try await $0.deleteAlbum(album) }; dismiss() }
-            Button("Отменить", role: .cancel) {}
-        } message: { Text("Сами снимки останутся в своих папках.") }
+        .confirmationDialog(tr("Удалить альбом «\(album.name)»?"), isPresented: $deleting, titleVisibility: .visible) {
+            Button(tr("Удалить"), role: .destructive) { session.perform { try await $0.deleteAlbum(album) }; dismiss() }
+            Button(tr("Отменить"), role: .cancel) {}
+        } message: { Text(tr("Сами снимки останутся в своих папках.")) }
         .task(id: session.revision) {
             do {
                 items = try await session.client.photos(in: album)
@@ -161,11 +161,11 @@ struct AlbumChooser: View {
             .overlay {
                 if let problem { ContentUnavailableView(problem, systemImage: "wifi.exclamationmark") }
                 else if albums == nil { ProgressView() }
-                else if albums?.isEmpty == true { ContentUnavailableView("Альбомов пока нет", systemImage: "rectangle.stack", description: Text("Создайте альбом на вкладке «Фото».")) }
+                else if albums?.isEmpty == true { ContentUnavailableView(tr("Альбомов пока нет"), systemImage: "rectangle.stack", description: Text(tr("Создайте альбом на вкладке «Фото»."))) }
             }
-            .navigationTitle("Добавить в альбом")
+            .navigationTitle(tr("Добавить в альбом"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отменить") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Отменить")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
         .task { do { albums = try await session.client.albums() } catch { problem = error.russian } }
@@ -223,9 +223,9 @@ struct PhotoMap: View {
         }
         .overlay {
             if photos.isEmpty {
-                if let problem { ContentUnavailableView("Карта не загрузилась", systemImage: "wifi.exclamationmark", description: Text(problem)).background(.regularMaterial) }
+                if let problem { ContentUnavailableView(tr("Карта не загрузилась"), systemImage: "wifi.exclamationmark", description: Text(problem)).background(.regularMaterial) }
                 else if loaded {
-                    ContentUnavailableView("Нет снимков с местом", systemImage: "map", description: Text("Сервер узнаёт место из самого фото и может сделать это не сразу."))
+                    ContentUnavailableView(tr("Нет снимков с местом"), systemImage: "map", description: Text(tr("Сервер узнаёт место из самого фото и может сделать это не сразу.")))
                         .background(.regularMaterial)
                 } else { ProgressView().controlSize(.large) }
             }
@@ -243,7 +243,7 @@ struct PhotoMap: View {
                         }
                     }
                 }
-                .navigationTitle(plural(group.photos.count, "снимок", "снимка", "снимков"))
+                .navigationTitle(plural(group.photos.count, tr("снимок"), tr("снимка"), tr("снимков")))
                 .navigationBarTitleDisplayMode(.inline)
             }
             .presentationDetents([.medium, .large])
@@ -297,7 +297,7 @@ struct PhotoMap: View {
                     }
                 }
                 .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-                .accessibilityLabel(plural(group.photos.count, "снимок", "снимка", "снимков"))
+                .accessibilityLabel(plural(group.photos.count, tr("снимок"), tr("снимка"), tr("снимков")))
                 .task(id: group.photos[0].id) { image = await Thumbnails.shared.image(for: group.photos[0].item, client: client) }
         }
     }

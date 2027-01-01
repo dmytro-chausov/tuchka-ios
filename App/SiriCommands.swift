@@ -7,7 +7,7 @@ struct FolderEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Папка"
     static let defaultQuery = FolderQuery()
     let id: String
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(id.isEmpty ? "Файлы" : RemotePath.name(id))") }
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(id.isEmpty ? tr("Файлы") : RemotePath.name(id))") }
 }
 
 struct FolderQuery: EntityStringQuery {
@@ -57,7 +57,7 @@ struct UploadCommand: AppIntent {
             let place = URL.temporaryDirectory.appending(path: UUID().uuidString)
             try file.data.write(to: place)
             defer { try? FileManager.default.removeItem(at: place) }
-            let name = RemotePath.isSafeName(file.filename) ? file.filename : "Файл"
+            let name = RemotePath.isSafeName(file.filename) ? file.filename : tr("Файл")
             try await session.client.uploadKeepingBoth(place, name: name, to: folder?.id ?? "")
         }
         session.touch()

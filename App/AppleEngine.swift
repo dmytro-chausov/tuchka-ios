@@ -99,7 +99,7 @@ final class AppleEngine: NSObject, PlayerEngine {
                 await readTracks(asset, item)
             } catch {
                 guard !Task.isCancelled, !error.isCancellation else { return }
-                Journal.shared.write("Видео", error)
+                Journal.shared.write(tr("Видео"), error)
                 fallsBack = true
             }
         }

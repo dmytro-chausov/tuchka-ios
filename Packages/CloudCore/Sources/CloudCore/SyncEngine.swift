@@ -13,6 +13,9 @@ public actor SyncEngine {
     private var unsaved = 0
     private var completed = 0
 
+    /// Этим словом помечаются копии файлов, изменённых с двух сторон. Приложение ставит его на своём языке.
+    nonisolated(unsafe) public static var conflictWord = "конфликт"
+
     public init(client: CloudClient, remoteRoot: String, localRoot: URL, stateFile: URL, concurrency: Int = 4) {
         self.client = client
         self.remoteRoot = remoteRoot
@@ -284,10 +287,10 @@ public actor SyncEngine {
         formatter.dateFormat = "yyyy-MM-dd HH-mm-ss"
         let stamp = formatter.string(from: Date())
         let parent = RemotePath.parent(path), name = RemotePath.name(path)
-        var copy = RemotePath.join(parent, RemotePath.adding(suffix: "конфликт \(stamp)", to: name))
+        var copy = RemotePath.join(parent, RemotePath.adding(suffix: "\(Self.conflictWord) \(stamp)", to: name))
         var number = 2
         while FileManager.default.fileExists(atPath: localURL(copy).path) {
-            copy = RemotePath.join(parent, RemotePath.adding(suffix: "конфликт \(stamp) \(number)", to: name))
+            copy = RemotePath.join(parent, RemotePath.adding(suffix: "\(Self.conflictWord) \(stamp) \(number)", to: name))
             number += 1
         }
         try FileManager.default.moveItem(at: localURL(path), to: localURL(copy))

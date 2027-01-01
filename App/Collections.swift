@@ -8,10 +8,10 @@ struct CollectionView: View {
 
         var title: String {
             switch self {
-            case .recent: "Недавние"
-            case .favorites: "Избранное"
-            case .sharedByMe: "Я поделился"
-            case .sharedWithMe: "Поделились со мной"
+            case .recent: tr("Недавние")
+            case .favorites: tr("Избранное")
+            case .sharedByMe: tr("Я поделился")
+            case .sharedWithMe: tr("Поделились со мной")
             }
         }
 
@@ -26,10 +26,10 @@ struct CollectionView: View {
 
         var empty: String {
             switch self {
-            case .recent: "Здесь появятся файлы, которые недавно менялись."
-            case .favorites: "Отметьте файл или папку звёздочкой, и они будут здесь."
-            case .sharedByMe: "Здесь будет всё, к чему вы дали доступ."
-            case .sharedWithMe: "Здесь будет то, чем с вами поделились другие люди на сервере."
+            case .recent: tr("Здесь появятся файлы, которые недавно менялись.")
+            case .favorites: tr("Отметьте файл или папку звёздочкой, и они будут здесь.")
+            case .sharedByMe: tr("Здесь будет всё, к чему вы дали доступ.")
+            case .sharedWithMe: tr("Здесь будет то, чем с вами поделились другие люди на сервере.")
             }
         }
     }
@@ -48,8 +48,8 @@ struct CollectionView: View {
             .overlay {
                 if shown.isEmpty {
                     if !loaded { ProgressView() }
-                    else if let problem { ContentUnavailableView("Не получилось", systemImage: "wifi.exclamationmark", description: Text(problem)) }
-                    else { ContentUnavailableView("Пока пусто", systemImage: kind.symbol, description: Text(kind.empty)) }
+                    else if let problem { ContentUnavailableView(tr("Не получилось"), systemImage: "wifi.exclamationmark", description: Text(problem)) }
+                    else { ContentUnavailableView(tr("Пока пусто"), systemImage: kind.symbol, description: Text(kind.empty)) }
                 }
             }
             .refreshable { await load() }
@@ -110,42 +110,42 @@ struct TrashView: View {
                     Text(detail(item)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Button("Вернуть") { restore(item) }.buttonStyle(.bordered).buttonBorderShape(.capsule).font(.subheadline.weight(.semibold))
+                Button(tr("Вернуть")) { restore(item) }.buttonStyle(.bordered).buttonBorderShape(.capsule).font(.subheadline.weight(.semibold))
             }
             .frame(minHeight: 46)
-            .swipeActions(allowsFullSwipe: false) { Button("Удалить", systemImage: "trash") { doomed = item }.tint(.red) }
+            .swipeActions(allowsFullSwipe: false) { Button(tr("Удалить"), systemImage: "trash") { doomed = item }.tint(.red) }
             .contextMenu {
-                Button("Вернуть", systemImage: "arrow.uturn.backward") { restore(item) }
-                Button("Удалить навсегда", systemImage: "trash", role: .destructive) { doomed = item }
+                Button(tr("Вернуть"), systemImage: "arrow.uturn.backward") { restore(item) }
+                Button(tr("Удалить навсегда"), systemImage: "trash", role: .destructive) { doomed = item }
             }
         }
         .listStyle(.plain)
         .overlay {
             if visible.isEmpty {
                 if !loaded { ProgressView() }
-                else if let problem { ContentUnavailableView("Корзина не открылась", systemImage: "wifi.exclamationmark", description: Text(problem)) }
-                else { ContentUnavailableView("Корзина пуста", systemImage: "trash") }
+                else if let problem { ContentUnavailableView(tr("Корзина не открылась"), systemImage: "wifi.exclamationmark", description: Text(problem)) }
+                else { ContentUnavailableView(tr("Корзина пуста"), systemImage: "trash") }
             }
         }
         .refreshable { await load() }
         .task(id: session.revision) { await load() }
-        .navigationTitle("Корзина")
+        .navigationTitle(tr("Корзина"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if !items.isEmpty { Button("Очистить") { emptying = true } } }
-        .confirmationDialog("Удалить всё из корзины навсегда?", isPresented: $emptying, titleVisibility: .visible) {
-            Button("Очистить корзину", role: .destructive) { session.perform { try await $0.emptyTrash() } }
-            Button("Отменить", role: .cancel) {}
-        } message: { Text(items.count == visible.count ? "Вернуть файлы после этого нельзя." : "Вернуть файлы после этого нельзя. Удалятся и файлы из скрытых папок.") }
-        .confirmationDialog("Удалить «\(doomed?.name ?? "")» навсегда?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }),
+        .toolbar { if !items.isEmpty { Button(tr("Очистить")) { emptying = true } } }
+        .confirmationDialog(tr("Удалить всё из корзины навсегда?"), isPresented: $emptying, titleVisibility: .visible) {
+            Button(tr("Очистить корзину"), role: .destructive) { session.perform { try await $0.emptyTrash() } }
+            Button(tr("Отменить"), role: .cancel) {}
+        } message: { Text(items.count == visible.count ? tr("Вернуть файлы после этого нельзя.") : tr("Вернуть файлы после этого нельзя. Удалятся и файлы из скрытых папок.")) }
+        .confirmationDialog(tr("Удалить «\(doomed?.name ?? "")» навсегда?"), isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }),
                             titleVisibility: .visible, presenting: doomed) { item in
-            Button("Удалить", role: .destructive) { session.perform { try await $0.deleteForever(item) } }
-            Button("Отменить", role: .cancel) {}
+            Button(tr("Удалить"), role: .destructive) { session.perform { try await $0.deleteForever(item) } }
+            Button(tr("Отменить"), role: .cancel) {}
         }
     }
 
     private func detail(_ item: TrashItem) -> String {
         let folder = RemotePath.parent(item.originalPath)
-        return (folder.isEmpty ? "Файлы" : folder) + ", " + item.deleted.formatted(.relative(presentation: .named))
+        return (folder.isEmpty ? tr("Файлы") : folder) + ", " + item.deleted.formatted(.relative(presentation: .named))
     }
 
     private func restore(_ item: TrashItem) { session.perform { try await $0.restore(item) } }
@@ -156,7 +156,7 @@ struct TrashView: View {
             problem = nil
         } catch CloudError.notFound {
             items = []
-            problem = "На этом сервере корзина выключена."
+            problem = tr("На этом сервере корзина выключена.")
         } catch {
             guard !error.isCancellation else { return }
             problem = error.russian

@@ -26,7 +26,7 @@ final class Notices {
             await announce()
         } catch CloudError.notFound {
             items = []
-            problem = "На этом сервере уведомления выключены."
+            problem = tr("На этом сервере уведомления выключены.")
         } catch {
             guard !error.isCancellation else { return }
             problem = error.russian
@@ -83,7 +83,7 @@ struct FeedView: View {
                     row(symbol(app: item.app), item.subject, item.message, item.date)
                         .contentShape(.rect)
                         .onTapGesture { if let link = item.link, ["http", "https"].contains(link.scheme) { UIApplication.shared.open(link) } }
-                        .swipeActions { Button("Убрать", systemImage: "checkmark") { notices.dismiss(item) }.tint(.green) }
+                        .swipeActions { Button(tr("Убрать"), systemImage: "checkmark") { notices.dismiss(item) }.tint(.green) }
                 }
             } else {
                 ForEach(visible) { row(symbol(type: $0.type), $0.subject, $0.message, $0.date) }
@@ -97,21 +97,21 @@ struct FeedView: View {
             switch page {
             case .notices where notices.items.isEmpty:
                 if !notices.loaded { ProgressView() }
-                else { ContentUnavailableView(notices.problem ?? "Новых уведомлений нет", systemImage: "bell") }
+                else { ContentUnavailableView(notices.problem ?? tr("Новых уведомлений нет"), systemImage: "bell") }
             case .events where visible.isEmpty:
                 if let problem { ContentUnavailableView(problem, systemImage: "wifi.exclamationmark") }
-                else if complete { ContentUnavailableView("Событий пока нет", systemImage: "clock") }
+                else if complete { ContentUnavailableView(tr("Событий пока нет"), systemImage: "clock") }
                 else { ProgressView() }
             default: EmptyView()
             }
         }
         .safeAreaInset(edge: .top) {
-            Picker("Раздел", selection: $page) { ForEach(Page.allCases) { Text($0.rawValue).tag($0) } }
+            Picker(tr("Раздел"), selection: $page) { ForEach(Page.allCases) { Text(tr(key: $0.rawValue)).tag($0) } }
                 .pickerStyle(.segmented).padding(.horizontal, 20).padding(.vertical, 8).background(.bar)
         }
-        .navigationTitle("Что нового")
+        .navigationTitle(tr("Что нового"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if page == .notices, !notices.items.isEmpty { Button("Убрать все") { notices.dismissAll() } } }
+        .toolbar { if page == .notices, !notices.items.isEmpty { Button(tr("Убрать все")) { notices.dismissAll() } } }
         .refreshable { if page == .notices { await notices.load() } else { await reload() } }
         .task { await notices.load() }
         .task(id: page) { if page == .events, events.isEmpty { await reload() } }
@@ -159,7 +159,7 @@ struct FeedView: View {
             complete = new.isEmpty
             problem = nil
         } catch CloudError.notFound {
-            problem = "На этом сервере лента событий выключена."
+            problem = tr("На этом сервере лента событий выключена.")
         } catch { if !error.isCancellation { problem = error.russian } }
     }
 
@@ -213,8 +213,8 @@ struct StatusView: View {
                     .buttonStyle(.plain)
                 }
             }
-            Section("Сообщение") {
-                TextField("Чем вы заняты", text: Binding(get: { status.message ?? "" }, set: { status.message = $0 }))
+            Section(tr("Сообщение")) {
+                TextField(tr("Чем вы заняты"), text: Binding(get: { status.message ?? "" }, set: { status.message = $0 }))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(icons, id: \.self) { icon in
@@ -226,16 +226,16 @@ struct StatusView: View {
                         }
                     }
                 }
-                Picker("Убрать", selection: $duration) { ForEach(Duration.allCases) { Text($0.rawValue).tag($0) } }
+                Picker(tr("Убрать"), selection: $duration) { ForEach(Duration.allCases) { Text(tr(key: $0.rawValue)).tag($0) } }
             }
             if status.message?.isEmpty == false || status.icon != nil {
-                Section { Button("Очистить сообщение", role: .destructive) { status.message = nil; status.icon = nil } }
+                Section { Button(tr("Очистить сообщение"), role: .destructive) { status.message = nil; status.icon = nil } }
             }
         }
         .disabled(busy || !loaded)
-        .navigationTitle("Статус")
+        .navigationTitle(tr("Статус"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("Сохранить") { save() }.disabled(busy || !loaded) }
+        .toolbar { Button(tr("Сохранить")) { save() }.disabled(busy || !loaded) }
         .task {
             do {
                 if let current = try await session.client.userStatus() { status = current }
@@ -264,12 +264,12 @@ struct StatusView: View {
 extension UserStatus.Kind {
     var title: String {
         switch self {
-        case .online: "В сети"
-        case .away: "Отошёл"
-        case .busy: "Занят"
-        case .dnd: "Не беспокоить"
-        case .invisible: "Невидимка"
-        case .offline: "Не в сети"
+        case .online: tr("В сети")
+        case .away: tr("Отошёл")
+        case .busy: tr("Занят")
+        case .dnd: tr("Не беспокоить")
+        case .invisible: tr("Невидимка")
+        case .offline: tr("Не в сети")
         }
     }
 

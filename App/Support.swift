@@ -48,6 +48,7 @@ extension String {
 }
 
 func plural(_ count: Int, _ one: String, _ few: String, _ many: String) -> String {
+    if Words.current == "en" { return "\(count.formatted()) \(count == 1 ? one : many)" }
     let tail = count % 100
     let word = switch (tail, count % 10) {
     case (11...14, _): many

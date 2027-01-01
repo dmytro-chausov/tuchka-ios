@@ -40,8 +40,8 @@ struct SpaceProvider: TimelineProvider {
 struct SpaceWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "space", provider: SpaceProvider()) { SpaceFace(entry: $0) }
-            .configurationDisplayName("Место")
-            .description("Сколько занято на сервере.")
+            .configurationDisplayName(tr("Место"))
+            .description(tr("Сколько занято на сервере."))
             .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -50,7 +50,7 @@ private struct SpaceFace: View {
     @Environment(\.widgetFamily) private var family
     let entry: SpaceEntry
 
-    private var limit: String { entry.total.map { "из " + $0.bytes } ?? "Безлимитно" }
+    private var limit: String { entry.total.map { tr("из ") + $0.bytes } ?? tr("Безлимитно") }
 
     var body: some View {
         Group {
@@ -59,7 +59,7 @@ private struct SpaceFace: View {
                 case .accessoryInline: Label(used.bytes, systemImage: "cloud")
                 case .accessoryRectangular:
                     VStack(alignment: .leading) {
-                        Label("Занято", systemImage: "cloud").font(.caption)
+                        Label(tr("Занято"), systemImage: "cloud").font(.caption)
                         Text(used.bytes).font(.headline)
                         Text(limit).font(.caption).foregroundStyle(.secondary)
                     }
@@ -68,14 +68,14 @@ private struct SpaceFace: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Image(systemName: "cloud.fill").font(.title2).foregroundStyle(green)
                         Spacer()
-                        Text("Занято").font(.footnote).foregroundStyle(.secondary)
+                        Text(tr("Занято")).font(.footnote).foregroundStyle(.secondary)
                         Text(used.bytes).font(.title2.bold()).minimumScaleFactor(0.6).lineLimit(1)
                         Text(limit).font(.footnote).foregroundStyle(.secondary)
                         if let total = entry.total, total > 0 { ProgressView(value: min(Double(used) / Double(total), 1)).tint(green) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            } else { Text("Нет связи с сервером").font(.footnote).foregroundStyle(.secondary) }
+            } else { Text(tr("Нет связи с сервером")).font(.footnote).foregroundStyle(.secondary) }
         }
         .containerBackground(.background, for: .widget)
     }
@@ -88,7 +88,7 @@ struct RecentEntry: TimelineEntry {
 
 struct RecentProvider: TimelineProvider {
     func placeholder(in context: Context) -> RecentEntry {
-        RecentEntry(date: .now, items: ["Отчёт.xlsx", "Билеты.pdf", "Дача.jpg"].map { RemoteItem(path: $0, isFolder: false, modified: .now) })
+        RecentEntry(date: .now, items: [tr("Отчёт.xlsx"), tr("Билеты.pdf"), tr("Дача.jpg")].map { RemoteItem(path: $0, isFolder: false, modified: .now) })
     }
 
     func getSnapshot(in context: Context, completion: @escaping (RecentEntry) -> Void) {
@@ -109,8 +109,8 @@ struct RecentProvider: TimelineProvider {
 struct RecentWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "recent", provider: RecentProvider()) { RecentFace(entry: $0) }
-            .configurationDisplayName("Недавние файлы")
-            .description("Что менялось на сервере последним.")
+            .configurationDisplayName(tr("Недавние файлы"))
+            .description(tr("Что менялось на сервере последним."))
             .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
@@ -121,7 +121,7 @@ private struct RecentFace: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Недавние", systemImage: "clock").font(.footnote.weight(.semibold)).foregroundStyle(green)
+            Label(tr("Недавние"), systemImage: "clock").font(.footnote.weight(.semibold)).foregroundStyle(green)
             if let items = entry.items {
                 ForEach(items.prefix(family == .systemLarge ? 8 : 3)) { item in
                     HStack {
@@ -131,8 +131,8 @@ private struct RecentFace: View {
                     }
                     .privacySensitive()
                 }
-                if items.isEmpty { Text("Пока пусто").foregroundStyle(.secondary) }
-            } else { Text("Нет связи с сервером").font(.footnote).foregroundStyle(.secondary) }
+                if items.isEmpty { Text(tr("Пока пусто")).foregroundStyle(.secondary) }
+            } else { Text(tr("Нет связи с сервером")).font(.footnote).foregroundStyle(.secondary) }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -150,8 +150,8 @@ struct ScanProvider: TimelineProvider {
 struct ScanWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "scan", provider: ScanProvider()) { _ in ScanFace() }
-            .configurationDisplayName("Сканер")
-            .description("Сразу открывает сканер документов.")
+            .configurationDisplayName(tr("Сканер"))
+            .description(tr("Сразу открывает сканер документов."))
             .supportedFamilies([.systemSmall, .accessoryCircular])
     }
 }
@@ -166,8 +166,8 @@ private struct ScanFace: View {
                 VStack(alignment: .leading) {
                     Image(systemName: "doc.viewfinder").font(.largeTitle).foregroundStyle(green)
                     Spacer()
-                    Text("Сканировать").font(.headline)
-                    Text("PDF на сервер").font(.footnote).foregroundStyle(.secondary)
+                    Text(tr("Сканировать")).font(.headline)
+                    Text(tr("PDF на сервер")).font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
