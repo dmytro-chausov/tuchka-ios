@@ -32,3 +32,5 @@ dav -T "${GITHUB_WORKSPACE:-.}/tools/clip.mp4" "$root/$work/clip.mp4"
 printf "1\n00:00:00,000 --> 00:01:00,000\nСубтитры рядом с фильмом\n" | dav -T - "$root/$work/film.srt"
 dav -T "${GITHUB_WORKSPACE:-.}/tools/song.mp3" "$root/$(php -r 'echo rawurlencode("Музыка");')/song.mp3"
 dav -T "${GITHUB_WORKSPACE:-.}/tools/dark.mp4" "$root/Photos/dark.mp4"
+arc=$(php -r 'echo rawurlencode("Архивы");'); dav -X MKCOL "$root/$arc"
+for f in five.rar old.rar seven.7z windows.zip locked.zip; do dav -T "${GITHUB_WORKSPACE:-.}/Packages/CloudCore/Tests/CloudArchiveTests/Samples/$f" "$root/$arc/$f"; done

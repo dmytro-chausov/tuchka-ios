@@ -97,6 +97,7 @@ final class AppModel {
             session.opener.player.close()
             session.opener.film = nil
             session.opener.photo = nil
+            session.opener.archive = nil
             session.opener.floating?.stop()
             session.opener.floating = nil
         }
@@ -185,6 +186,7 @@ final class Session {
         uploads.finished = { [weak self] in self?.touch() }
         uploads.failed = { [weak app] in app?.show($0) }
         documents.failed = { [weak app] in app?.show($0) }
+        opener.changed = { [weak self] in self?.touch() }
         opener.failed = { [weak app] in app?.show($0) }
     }
 
@@ -199,6 +201,11 @@ final class Session {
     func touch() {
         revision += 1
         PhoneFiles.refresh()
+    }
+
+    /// Скрытые папки в архив не попадают, пока их не открыли пин-кодом.
+    func compress(_ items: [RemoteItem]) {
+        opener.compress(items, skipping: hidden.isOpen ? [] : Set(hidden.folders.map(\.path)))
     }
 
     func refreshStorage() async {

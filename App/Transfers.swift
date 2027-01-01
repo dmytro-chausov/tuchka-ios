@@ -1,4 +1,5 @@
 import AVFoundation
+import CloudArchive
 import CloudCore
 import CoreTransferable
 import ImageIO
@@ -158,6 +159,27 @@ final class FileOpener {
         item.contentType.hasPrefix("image/") && !item.contentType.contains("gif") && !item.contentType.contains("svg")
     }
 
+    /// Открытый архив.
+    var archive: ArchiveShow?
+    @ObservationIgnored var changed: () -> Void = {}
+
+    struct ArchiveShow: Identifiable {
+        let id = UUID()
+        let item: RemoteItem
+        let file: URL
+    }
+
+    /// Складывает файлы и папки в один ZIP рядом с ними.
+    func compress(_ items: [RemoteItem], skipping hidden: Set<String>) {
+        guard let first = items.first else { return }
+        let name = (items.count > 1 ? "Архив" : first.isFolder ? first.name : (first.name as NSString).deletingPathExtension) + ".zip"
+        start(named: "Сжимаю: " + name) { [client] progress in
+            let work = Task.detached { try await client.pack(items, named: name, to: RemotePath.parent(first.path), skipping: hidden, progress: progress) }
+            _ = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            return []
+        } then: { [weak self] _ in self?.changed() }
+    }
+
     func isReady(_ item: RemoteItem) -> Bool { ready(item) != nil }
 
     /// Файл целиком, с сервера или с телефона.
@@ -177,6 +199,9 @@ final class FileOpener {
         if Self.isPhoto(item) {
             let photos = list.filter(Self.isPhoto)
             return photo = PhotoShow(items: photos.contains { $0.id == item.id } ? photos : [item], start: item)
+        }
+        if Archive.isArchive(item.name) {
+            return load([item]) { [weak self] in self?.archive = ArchiveShow(item: item, file: $0[0]) }
         }
         if MPVEngine.plays(item) || AppleEngine.plays(item) || player.canStream(item) { willPlay() }
         floating?.stop()

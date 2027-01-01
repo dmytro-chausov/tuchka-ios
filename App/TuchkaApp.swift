@@ -106,6 +106,7 @@ private struct SessionPresentations: ViewModifier {
         content
             .quickLookPreview($opener.preview)
             .sheet(item: $opener.share) { ShareSheet(items: $0.urls).presentationDetents([.medium, .large]) }
+            .sheet(item: $opener.archive) { ArchiveView(show: $0) }
             .sheet(item: $session.details) { DetailsView(item: $0.item, page: $0.page) }
             .sheet(item: $hidden.pending) { _ in PINSetup() }
             .fullScreenCover(item: $app.scanFolder) { folder in

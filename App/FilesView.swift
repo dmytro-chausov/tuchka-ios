@@ -395,6 +395,7 @@ private struct SelectionBar: View {
                 each { client, item in try await client.setFavorite(item.path, true) }
             }
             button("На iPhone", "arrow.down.circle", files.isEmpty || files.count != items.count) { session.offline.add(files); finish() }
+            button("В ZIP", "doc.zipper", false) { session.compress(items); finish() }
             button("Удалить", "trash", !items.allSatisfy(\.canDelete)) { deleting = true }
         }
         .disabled(items.isEmpty)
@@ -517,6 +518,7 @@ struct ItemRow: View {
         Button(item.isFavorite ? "Убрать из избранного" : "В избранное", systemImage: item.isFavorite ? "star.slash" : "star") { toggleFavorite() }
         if item.canRename { Button("Переименовать", systemImage: "pencil") { newName = item.name; renaming = true } }
         if item.canMove { Button("Перенести", systemImage: "folder") { moving = true } }
+        Button("Сжать в ZIP", systemImage: "doc.zipper") { session.compress([item]) }
         if item.isFolder {
             Button("Синхронизировать с iPhone", systemImage: "arrow.triangle.2.circlepath") { session.sync.add(remote: item.path) }
                 .disabled(session.sync.obstacle(for: item.path) != nil)

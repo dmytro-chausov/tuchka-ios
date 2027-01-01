@@ -363,6 +363,46 @@ final class JourneyTests: XCTestCase {
         XCTAssertFalse(app.buttons["Отменить"].exists)
     }
 
+    /// Архивы разных видов открываются, распаковываются и создаются
+    func test16Archives() {
+        let app = signedIn()
+        let folder = app.staticTexts["Архивы"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 60))
+        folder.tap()
+        for (index, name) in ["five.rar", "old.rar", "seven.7z", "windows.zip"].enumerated() {
+            XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 20))
+            app.staticTexts[name].tap()
+            XCTAssertTrue(app.buttons["Распаковать рядом"].waitForExistence(timeout: 20), "Не открылся \(name)")
+            sleep(1)
+            snap("2\(index)-archive")
+            if name != "windows.zip" { app.buttons["Закрыть"].tap(); sleep(2) }
+        }
+        XCTAssertTrue(app.staticTexts["Папка"].exists, "Русское имя прочитано неверно")
+        app.staticTexts["Папка"].tap()
+        XCTAssertTrue(app.staticTexts["отчёт.txt"].waitForExistence(timeout: 5))
+        app.staticTexts["отчёт.txt"].tap()
+        sleep(5)
+        snap("24-archive-file")
+        tapFirst([app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"], app.buttons["Готово"], app.buttons["Done"], app.buttons["Close"]], "закрыть просмотр")
+        sleep(2)
+        app.buttons["Распаковать рядом"].tap()
+        XCTAssertTrue(app.staticTexts["windows"].waitForExistence(timeout: 30), "Распакованной папки нет")
+        snap("25-unpacked")
+        app.staticTexts["locked.zip"].tap()
+        XCTAssertTrue(app.buttons["Распаковать рядом"].waitForExistence(timeout: 20))
+        app.buttons["Распаковать рядом"].tap()
+        let password = app.secureTextFields.firstMatch
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.typeText("secret")
+        app.buttons["Открыть"].tap()
+        XCTAssertTrue(app.staticTexts["locked"].waitForExistence(timeout: 30), "Архив с паролем не распаковался")
+        app.staticTexts["windows"].press(forDuration: 1.2)
+        for _ in 0..<3 where !app.buttons["Сжать в ZIP"].isHittable { app.swipeUp() }
+        app.buttons["Сжать в ZIP"].tap()
+        XCTAssertTrue(app.staticTexts["windows (2).zip"].waitForExistence(timeout: 30), "ZIP не создан")
+        snap("26-packed")
+    }
+
     /// Карта со многими снимками и испорченными координатами
     func test10Map() {
         let app = signedIn()
