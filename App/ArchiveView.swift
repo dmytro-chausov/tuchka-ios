@@ -145,7 +145,8 @@ struct ArchiveView: View {
                     let unpacking = Task.detached { try await client.unpack(file, named: name, password: password, to: folder, progress: report) }
                     defer { session.touch() }
                     _ = try await withTaskCancellationHandler { try await unpacking.value } onCancel: { unpacking.cancel() }
-                    dismiss()
+                    // Пока закрывается окошко пароля или выбора папки, iOS просьбу закрыть экран пропускает: повторяем, пока не уйдёт.
+                    for _ in 0..<5 where !Task.isCancelled { dismiss(); try? await Task.sleep(for: .seconds(1)) }
                 }
             } catch {
                 if (error as? ArchiveError) == .password { accepted = nil }
